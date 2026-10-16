@@ -855,6 +855,14 @@ def home(request):
         .order_by("-total_revenue")[:5]
     )
 
+    # ===== OTROS INGRESOS POR CATEGORÍA (30 días) =====
+    other_income_by_category = (
+        OtherIncome.objects.filter(date__gte=last30_date)
+        .values("category__name")
+        .annotate(total_revenue=Sum("amount"))
+        .order_by("-total_revenue")
+    )
+
     # ===== TENDENCIA: INGRESOS POR MES (últimos 12 meses) =====
     twelve_months_ago = (today_date.replace(day=1) - timedelta(days=365)).replace(day=1)
     month_map = {
@@ -878,9 +886,16 @@ def home(request):
     monthly_values.reverse()
 
     # ===== DATOS PARA GRÁFICOS =====
-    category_labels = [c["product__category__name"] or "Sin categoría"
-                       for c in top_categories]
-    category_values = [float(c["total_revenue"]) for c in top_categories]
+    category_labels = (
+        [c["product__category__name"] or "Sin categoría"
+         for c in top_categories]
+        + [c["category__name"] or "Otros ingresos sin categoría"
+           for c in other_income_by_category]
+    )
+    category_values = (
+        [float(c["total_revenue"]) for c in top_categories]
+        + [float(c["total_revenue"]) for c in other_income_by_category]
+    )
 
     context = {
         "today": today_date,

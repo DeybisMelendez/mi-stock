@@ -421,7 +421,11 @@ Carga Chart.js (solo esta página). Calcula y muestra:
   del Mes, Gastos del Mes.
 - Tendencias (Chart.js):
   - Gráfico de barras: ventas últimos 12 meses.
-  - Gráfico de dona: ventas por categoría (30 días).
+  - Gráfico de dona: ingresos por categoría (30 días). Combina
+    `top_categories` (top 5 de `Sale` por `Product.category`) y
+    `other_income_by_category` (todos los `OtherIncome` agrupados por
+    `OtherIncomeCategory`). Sin categoría se etiqueta "Sin categoría"
+    u "Otros ingresos sin categoría" según corresponda.
 - Productos más vendidos: tabs AlpineJS (`mes`, `semestre`, `año`)
   con tablas.
 

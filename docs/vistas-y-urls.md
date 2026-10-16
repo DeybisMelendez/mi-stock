@@ -176,7 +176,16 @@ Calcula y devuelve al template `home.html`:
   productos **activos**. Los inactivos (`active=False`) no se
   contabilizan: ya no forman parte del catálogo disponible.
 - **Top productos** (mes, semestre, año) — usa helper `_top_products`.
-- **Top categorías** (últimos 30 días).
+- **Top categorías** (últimos 30 días) — suma `Sale.quantity * Sale.price`
+  agrupado por `product__category__name` (top 5).
+- **Otros ingresos por categoría** (últimos 30 días) — suma
+  `OtherIncome.amount` agrupado por `category__name` (sin límite; se
+  suma al chart de dona junto con `top_categories`).
+- **Gráfico de dona**: combina `top_categories` y
+  `other_income_by_category` en un único chart (categorías de
+  producto + categorías de otros ingresos). Las tajadas sin categoría
+  se etiquetan como "Sin categoría" (productos) u
+  "Otros ingresos sin categoría" (other income).
 - **Tendencia mensual** (12 meses hacia atrás): ingresos por mes con
   `TruncMonth`.
 

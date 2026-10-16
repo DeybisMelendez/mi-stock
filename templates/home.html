@@ -98,7 +98,7 @@
       <!-- VENTAS POR CATEGORÍA -->
       <article>
         <header>
-          <h3>Ventas por categoría (30 días)</h3>
+          <h3>Ingresos por categoría (30 días)</h3>
         </header>
         <canvas id="categoryChart" height="200"></canvas>
       </article>
@@ -215,7 +215,8 @@ new Chart(categoryCtx, {
             data: {{ category_values_json|safe }},
             backgroundColor: [
                 '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0',
-                '#9966FF', '#FF9F40', '#8AC926', '#1982C4'
+                '#9966FF', '#FF9F40', '#8AC926', '#1982C4',
+                '#A0522D', '#6A5ACD', '#20B2AA', '#D2691E'
             ]
         }]
     },
