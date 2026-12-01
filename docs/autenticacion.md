@@ -95,20 +95,26 @@ python manage.py createsuperuser
 
 Tras login/logout, Django puede mostrar mensajes
 (`django.contrib.messages`). El template
-`templates/includes/messages.html` los renderiza como toasts
-descartables. El tono se deriva de `message.tags` y el cierre lo
-gestiona el módulo `dismiss` de `static/js/app.js`:
+`templates/includes/messages.html` los renderiza como **popups
+flotantes** descartables. El tono se deriva de `message.tags` y el
+cierre lo gestiona el módulo `dismiss` de `static/js/app.js`:
 
 ```html
-<article class="toast toast--success" data-dismiss>
-    <i class="material-icons material-icons--sm">check_circle</i>
-    <div class="toast__text">{{ message }}</div>
-    <button type="button" class="toast__close" data-dismiss-close
-            aria-label="Cerrar mensaje">
-        <i class="material-icons material-icons--sm">close</i>
-    </button>
-</article>
+<div class="toast-stack" data-toast-stack>
+    <article class="toast toast--success" data-dismiss>
+        <i class="material-icons material-icons--sm">check_circle</i>
+        <div class="toast__text">{{ message }}</div>
+        <button type="button" class="toast__close" data-dismiss-close
+                aria-label="Cerrar mensaje">
+            <i class="material-icons material-icons--sm">close</i>
+        </button>
+    </article>
+</div>
 ```
+
+Los mensajes de éxito e información se cierran solos a los 5 segundos;
+los de error y advertencia permanecen hasta que el usuario los cierre.
+Ver [`docs/frontend.md`](frontend.md#detalles-del-módulo-dismiss).
 
 Esto vive en `templates/layout.html` justo antes del bloque de
 contenido (`{% block content %}`).

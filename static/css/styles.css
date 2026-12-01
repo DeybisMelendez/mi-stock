@@ -757,6 +757,22 @@ mark {
     outline-offset: 2px;
 }
 
+/* Variante destructiva (eliminar). El color de peligro solo aparece
+   al pasar el ratón o al enfocar: la fila no debe gritar "peligro". */
+.icon-btn--danger {
+    color: var(--text-muted);
+}
+
+.icon-btn--danger:hover,
+.icon-btn--danger:focus-visible {
+    color: var(--danger);
+    background: var(--danger-soft);
+}
+
+.icon-btn--danger:focus-visible {
+    outline-color: var(--danger);
+}
+
 /* --- 6.4 Encabezado de página ---------------------------- */
 .page-header {
     display: flex;
@@ -1154,12 +1170,27 @@ mark {
 }
 
 /* --- 6.11 Toasts (mensajes) ------------------------------ */
+/* Los mensajes se muestran como popups flotantes: el contenedor es
+ * fixed y no ocupa espacio en el flujo del documento. */
+.toast-stack {
+    position: fixed;
+    top: calc(56px + var(--sp-3));
+    right: var(--sp-4);
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    width: max-content;
+    max-width: min(380px, calc(100vw - var(--sp-4) * 2));
+    /* El contenedor no intercepta clics: solo lo hacen los toasts. */
+    pointer-events: none;
+}
+
 .toast {
     display: flex;
     align-items: flex-start;
     gap: var(--sp-3);
     padding: 0.75rem var(--sp-4);
-    margin-bottom: var(--sp-2);
     background: var(--surface-2);
     border: 1px solid var(--border-strong);
     border-left: 3px solid var(--info);
@@ -1167,6 +1198,7 @@ mark {
     color: var(--text);
     font-size: 0.92rem;
     box-shadow: var(--shadow-2);
+    pointer-events: auto;
     animation: toast-in 0.25s ease;
 }
 
@@ -1201,14 +1233,30 @@ mark {
     color: var(--text);
 }
 
+/* Estado de salida: lo añade el JS antes de quitar el elemento. */
+.toast.is-leaving {
+    animation: toast-out 0.2s ease forwards;
+}
+
 @keyframes toast-in {
     from {
         opacity: 0;
-        transform: translateY(-6px);
+        transform: translateX(16px);
     }
     to {
         opacity: 1;
-        transform: translateY(0);
+        transform: translateX(0);
+    }
+}
+
+@keyframes toast-out {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateX(16px);
     }
 }
 
@@ -1944,6 +1992,11 @@ input[type="radio"] {
 }
 
 .gridjs-table {
+    /* Reparto dinámico: el navegador decide el ancho de cada columna
+       según su contenido. Para que funcione, Grid.js no debe escribir
+       `width`/`min-width` inline en los `<th>` (el parcial no los
+       define para las columnas de datos). */
+    table-layout: auto;
     width: 100% !important;
     border-collapse: collapse;
     font-size: 0.92rem;
@@ -1956,7 +2009,10 @@ input[type="radio"] {
     letter-spacing: 0.07em;
     color: var(--text-faint);
     font-weight: 700;
-    white-space: nowrap;
+    /* El encabezado puede partirse en dos líneas. Con `nowrap`, un
+       encabezado largo como "Costo Promedio" fija el ancho de la
+       columna (140px) aunque el dato solo ocupe 46px. */
+    white-space: normal;
     padding: 0.55rem 0.7rem;
     border-bottom: 1px solid var(--border-strong);
     text-align: left;
@@ -1966,6 +2022,9 @@ input[type="radio"] {
     padding: 0.55rem 0.7rem;
     border-bottom: 1px solid var(--border);
     vertical-align: middle;
+    /* Palabras largas sin espacios (URLs, códigos) no deben desbordar
+       la celda. */
+    overflow-wrap: break-word;
 }
 
 .gridjs-table tbody tr:hover {
@@ -1976,8 +2035,16 @@ input[type="radio"] {
     border-bottom: 0;
 }
 
-.gridjs-table td.gridjs-td {
+.gridjs-table tbody td.gridjs-td {
     color: var(--text);
+}
+
+/* Celdas con saltos de línea explícitos (items de una factura).
+   El parcial las envuelve en un span con esta clase y el texto llega
+   con "\n" entre items. */
+.gridjs-table tbody td .cell--multiline {
+    display: block;
+    white-space: pre-line;
 }
 
 .gridjs-search {
@@ -2092,11 +2159,29 @@ input[type="radio"] {
     display: inline-flex;
     align-items: center;
     gap: var(--sp-2);
+    /* En escritorio los iconos se mantienen en una sola línea: la
+       columna de acciones debe ensancharse, no partirse. */
+    flex-wrap: nowrap;
+}
+
+/* Los botones de acción tienen un área clickeable cómoda: el glifo
+   es pequeño (16px) pero el botón alcanza 28px. */
+.gridjs-table td .row-actions .icon-btn {
+    width: 28px;
+    height: 28px;
 }
 
 .row-actions form {
     display: inline;
     margin: 0;
+}
+
+/* Separador vertical antes de la acción destructiva. */
+.row-actions__sep {
+    width: 1px;
+    height: 18px;
+    margin: 0 var(--sp-1);
+    background: var(--border);
 }
 
 /* === 9. Adaptación móvil ================================
@@ -2110,6 +2195,15 @@ input[type="radio"] {
 
     .app-main {
         padding: var(--sp-4) 0 var(--sp-6);
+    }
+
+    /* Popups de mensajes: a todo el ancho, pegados arriba. */
+    .toast-stack {
+        top: calc(56px + var(--sp-2));
+        left: var(--sp-3);
+        right: var(--sp-3);
+        width: auto;
+        max-width: none;
     }
 
     .page-header h1 {
@@ -2140,6 +2234,14 @@ input[type="radio"] {
     .table-wrap .table,
     .table-wrap .gridjs-table {
         min-width: 520px;
+    }
+
+    /* Las tablas de Grid.js (las de los listados) también necesitan un
+       ancho mínimo en móvil. Con `table-layout: auto` la tabla se
+       encogería para caber en la pantalla y las columnas quedarían
+       ilegibles; es preferible el scroll horizontal. */
+    .card--table .gridjs-table {
+        min-width: 560px;
     }
 
     /* Formset de facturas: cards apiladas */
@@ -2261,6 +2363,25 @@ input[type="radio"] {
     .icon-btn {
         min-height: 40px;
         min-width: 40px;
+    }
+
+    /* La celda de acciones se alinea a la izquierda y ocupa toda la
+       fila: en móvil el scroll horizontal de la tabla no debe esconder
+       los botones. */
+    .gridjs-table td .row-actions {
+        justify-content: flex-start;
+        /* En móvil los botones pueden pasar a la siguiente línea si no
+           caben: es preferible a que queden fuera de la pantalla. */
+        flex-wrap: wrap;
+    }
+
+    .gridjs-table td .row-actions .icon-btn {
+        min-height: 40px;
+        min-width: 40px;
+    }
+
+    .row-actions__sep {
+        height: 22px;
     }
 
     .tab {

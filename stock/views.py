@@ -48,6 +48,30 @@ def _sortable_cell(value):
     return {"display": str(value), "sort": float(value)}
 
 
+def _actions(**kwargs):
+    """Construye el objeto de acciones de la última celda de una fila.
+
+    Descarta las acciones con valor `None` para que el parcial
+    `includes/grid_table.html` solo renderice las que apliquen al modelo.
+
+    Claves admitidas:
+    - detail: URL de la vista de detalle (icono "visibility").
+    - edit: URL del formulario de edición (icono "edit").
+    - toggle: URL POST para activar/desactivar (icono "toggle_on/off").
+    - active: booleano que indica el estado actual (para el icono del toggle).
+    - delete: URL POST para eliminar (icono "delete").
+    - confirm: texto de confirmación antes de eliminar.
+    - toggle_confirm: texto de confirmación antes de activar/desactivar.
+    - next: URL a la que volver tras la acción (preserva filtros).
+    """
+    return {key: value for key, value in kwargs.items() if value is not None}
+
+
+def _next_url(request, fallback):
+    """URL de retorno de una acción POST: conserva el contexto del listado."""
+    return request.POST.get("next") or fallback
+
+
 @login_required
 def product_list_view(request):
     """Lista de productos con tabs activos/inactivos y filtro por etiqueta."""
@@ -76,13 +100,13 @@ def product_list_view(request):
                 _sortable_cell(p.stock),
                 _sortable_cell(p.price),
                 _sortable_cell(p.average_cost),
-                {
-                    "detail": reverse("product_detail", args=[p.id]),
-                    "edit": reverse("product_edit", args=[p.id]),
-                    "toggle": reverse("product_toggle_active", args=[p.id]),
-                    "active": p.active,
-                    "next": request.get_full_path(),
-                },
+                _actions(
+                    detail=reverse("product_detail", args=[p.id]),
+                    edit=reverse("product_edit", args=[p.id]),
+                    toggle=reverse("product_toggle_active", args=[p.id]),
+                    active=p.active,
+                    next=request.get_full_path(),
+                ),
             ])
             sort_values.append([
                 "",
@@ -125,21 +149,29 @@ def purchase_list_view(request):
     selected_tag = None
     if tag_id and tag_id.isdigit():
         selected_tag = Tag.objects.filter(pk=int(tag_id)).first()
-    invoices = PurchaseInvoice.objects.all()
+    # Orden: fecha descendente y, a igual fecha, la factura más reciente
+    # primero (la última agregada). Grid.js usa un ordenamiento estable, así
+    # que este orden base también desempata cuando el usuario ordena por
+    # otra columna.
+    invoices = PurchaseInvoice.objects.all().order_by("-date", "-created_at")
     if selected_tag:
         invoices = invoices.filter(items__product__tags=selected_tag).distinct()
 
     rows = []
     sort_values = []
     for inv in invoices:
-        actions = {
-            "detail": reverse("purchase_invoice_detail", args=[inv.id]),
-        }
+        actions = _actions(
+            detail=reverse("purchase_invoice_detail", args=[inv.id]),
+            next=request.get_full_path(),
+        )
         total = inv.get_total()
         rows.append([
             inv.date.strftime("%d/%m/%Y"),
             inv.supplier,
-            ", ".join(f"{i.quantity} × {i.product.name}" for i in inv.items.all()),
+            # Un item por línea: la lista de productos de una factura
+            # puede tener muchas líneas y en un solo párrafo es
+            # ilegible. El salto se respeta con `white-space: pre-line`.
+            "\n".join(f"{i.quantity} × {i.product.name}" for i in inv.items.all()),
             _sortable_cell(total),
             "Anulada" if inv.voided else "Activa",
             actions,
@@ -174,21 +206,31 @@ def sale_list_view(request):
     selected_tag = None
     if tag_id and tag_id.isdigit():
         selected_tag = Tag.objects.filter(pk=int(tag_id)).first()
-    invoices = SaleInvoice.objects.select_related("customer_obj").all()
+    # Orden: fecha descendente y, a igual fecha, la factura más reciente
+    # primero (la última agregada). Grid.js usa un ordenamiento estable, así
+    # que este orden base también desempata cuando el usuario ordena por
+    # otra columna.
+    invoices = (
+        SaleInvoice.objects
+        .select_related("customer_obj")
+        .order_by("-date", "-created_at")
+    )
     if selected_tag:
         invoices = invoices.filter(items__product__tags=selected_tag).distinct()
 
     rows = []
     sort_values = []
     for inv in invoices:
-        actions = {
-            "detail": reverse("sale_invoice_detail", args=[inv.id]),
-        }
+        actions = _actions(
+            detail=reverse("sale_invoice_detail", args=[inv.id]),
+            next=request.get_full_path(),
+        )
         total = inv.get_total()
         rows.append([
             inv.date.strftime("%d/%m/%Y"),
             inv.customer_obj.name,
-            ", ".join(f"{i.quantity} × {i.product.name}" for i in inv.items.all()),
+            # Un item por línea (ver `purchase_list_view`).
+            "\n".join(f"{i.quantity} × {i.product.name}" for i in inv.items.all()),
             _sortable_cell(total),
             "Anulada" if inv.voided else "Activa",
             actions,
@@ -224,7 +266,13 @@ def sale_list_view(request):
 @login_required
 def category_list_view(request):
     rows = [
-        [c.name, {"edit": reverse("category_edit", args=[c.id])}]
+        [c.name, _actions(
+            detail=reverse("category_detail", args=[c.id]),
+            edit=reverse("category_edit", args=[c.id]),
+            delete=reverse("category_delete", args=[c.id]),
+            confirm=f'¿Eliminar la categoría "{c.name}"?',
+            next=request.get_full_path(),
+        )]
         for c in Category.objects.all()
     ]
     context = {
@@ -251,12 +299,51 @@ def category_form_view(request, pk=None):
     return render(request, "category_form.html", {"title": title, "form": form})
 
 
+@login_required
+def category_detail_view(request, pk):
+    """Detalle de una categoría con los productos que la usan."""
+    obj = get_object_or_404(Category, pk=pk)
+    products = Product.objects.filter(category=obj).select_related("category")
+    context = {
+        "title": f"Categoría: {obj.name}",
+        "category": obj,
+        "products": products,
+        "edit_url": reverse("category_edit", args=[obj.id]),
+        "list_url": reverse("category_list"),
+    }
+    return render(request, "category_detail.html", context)
+
+
+@login_required
+@require_POST
+def category_delete(request, pk):
+    """Elimina una categoría. Se bloquea si tiene productos asociados."""
+    obj = get_object_or_404(Category, pk=pk)
+    products_count = Product.objects.filter(category=obj).count()
+    if products_count:
+        messages.error(
+            request,
+            f'No se puede eliminar la categoría "{obj.name}": tiene '
+            f"{products_count} producto(s) asociado(s).",
+        )
+        return redirect(_next_url(request, reverse("category_list")))
+    obj.delete()
+    messages.success(request, f'Categoría "{obj.name}" eliminada correctamente.')
+    return redirect(_next_url(request, reverse("category_list")))
+
+
 # --- Tag ---
 
 @login_required
 def tag_list_view(request):
     rows = [
-        [t.name, {"edit": reverse("tag_edit", args=[t.id])}]
+        [t.name, _actions(
+            detail=reverse("tag_detail", args=[t.id]),
+            edit=reverse("tag_edit", args=[t.id]),
+            delete=reverse("tag_delete", args=[t.id]),
+            confirm=f'¿Eliminar la etiqueta "{t.name}"?',
+            next=request.get_full_path(),
+        )]
         for t in Tag.objects.all()
     ]
     context = {
@@ -283,12 +370,49 @@ def tag_form_view(request, pk=None):
     return render(request, "tag_form.html", {"title": title, "form": form})
 
 
+@login_required
+def tag_detail_view(request, pk):
+    """Detalle de una etiqueta con los productos que la usan."""
+    obj = get_object_or_404(Tag, pk=pk)
+    products = Product.objects.filter(tags=obj).select_related("category")
+    context = {
+        "title": f"Etiqueta: {obj.name}",
+        "tag": obj,
+        "products": products,
+        "edit_url": reverse("tag_edit", args=[obj.id]),
+        "list_url": reverse("tag_list"),
+    }
+    return render(request, "tag_detail.html", context)
+
+
+@login_required
+@require_POST
+def tag_delete(request, pk):
+    """Elimina una etiqueta. Los productos quedan sin esa etiqueta."""
+    obj = get_object_or_404(Tag, pk=pk)
+    products_count = obj.products.count()
+    obj.delete()
+    messages.success(request, f'Etiqueta "{obj.name}" eliminada correctamente.')
+    if products_count:
+        messages.info(
+            request,
+            f"Se quitó la etiqueta de {products_count} producto(s).",
+        )
+    return redirect(_next_url(request, reverse("tag_list")))
+
+
 # --- ExpenseCategory ---
 
 @login_required
 def expensecategory_list_view(request):
     rows = [
-        [ec.name, {"edit": reverse("expensecategory_edit", args=[ec.id])}]
+        [ec.name, _actions(
+            detail=reverse("expensecategory_detail", args=[ec.id]),
+            edit=reverse("expensecategory_edit", args=[ec.id]),
+            delete=reverse("expensecategory_delete", args=[ec.id]),
+            confirm=f'¿Eliminar la categoría de gasto "{ec.name}"?',
+            next=request.get_full_path(),
+        )]
         for ec in ExpenseCategory.objects.all()
     ]
     context = {
@@ -315,12 +439,50 @@ def expensecategory_form_view(request, pk=None):
     return render(request, "expensecategory_form.html", {"title": title, "form": form})
 
 
+@login_required
+def expensecategory_detail_view(request, pk):
+    """Detalle de una categoría de gasto con sus gastos."""
+    obj = get_object_or_404(ExpenseCategory, pk=pk)
+    expenses = Expense.objects.filter(category=obj).order_by("-date", "-created_at")
+    context = {
+        "title": f"Categoría de gasto: {obj.name}",
+        "expensecategory": obj,
+        "expenses": expenses,
+        "total": sum((e.amount for e in expenses), 0),
+        "edit_url": reverse("expensecategory_edit", args=[obj.id]),
+        "list_url": reverse("expensecategory_list"),
+    }
+    return render(request, "expensecategory_detail.html", context)
+
+
+@login_required
+@require_POST
+def expensecategory_delete(request, pk):
+    """Elimina una categoría de gasto. Los gastos quedan sin categoría."""
+    obj = get_object_or_404(ExpenseCategory, pk=pk)
+    expenses_count = Expense.objects.filter(category=obj).count()
+    obj.delete()
+    messages.success(request, f'Categoría de gasto "{obj.name}" eliminada correctamente.')
+    if expenses_count:
+        messages.info(
+            request,
+            f"{expenses_count} gasto(s) quedaron sin categoría.",
+        )
+    return redirect(_next_url(request, reverse("expensecategory_list")))
+
+
 # --- OtherIncomeCategory ---
 
 @login_required
 def otherincomecategory_list_view(request):
     rows = [
-        [oic.name, {"edit": reverse("otherincomecategory_edit", args=[oic.id])}]
+        [oic.name, _actions(
+            detail=reverse("otherincomecategory_detail", args=[oic.id]),
+            edit=reverse("otherincomecategory_edit", args=[oic.id]),
+            delete=reverse("otherincomecategory_delete", args=[oic.id]),
+            confirm=f'¿Eliminar la categoría de otro ingreso "{oic.name}"?',
+            next=request.get_full_path(),
+        )]
         for oic in OtherIncomeCategory.objects.all()
     ]
     context = {
@@ -347,6 +509,38 @@ def otherincomecategory_form_view(request, pk=None):
     return render(request, "otherincomecategory_form.html", {"title": title, "form": form})
 
 
+@login_required
+def otherincomecategory_detail_view(request, pk):
+    """Detalle de una categoría de otro ingreso con sus ingresos."""
+    obj = get_object_or_404(OtherIncomeCategory, pk=pk)
+    incomes = OtherIncome.objects.filter(category=obj).order_by("-date", "-created_at")
+    context = {
+        "title": f"Categoría de otro ingreso: {obj.name}",
+        "otherincomecategory": obj,
+        "incomes": incomes,
+        "total": sum((i.amount for i in incomes), 0),
+        "edit_url": reverse("otherincomecategory_edit", args=[obj.id]),
+        "list_url": reverse("otherincomecategory_list"),
+    }
+    return render(request, "otherincomecategory_detail.html", context)
+
+
+@login_required
+@require_POST
+def otherincomecategory_delete(request, pk):
+    """Elimina una categoría de otro ingreso. Los ingresos quedan sin categoría."""
+    obj = get_object_or_404(OtherIncomeCategory, pk=pk)
+    incomes_count = OtherIncome.objects.filter(category=obj).count()
+    obj.delete()
+    messages.success(request, f'Categoría "{obj.name}" eliminada correctamente.')
+    if incomes_count:
+        messages.info(
+            request,
+            f"{incomes_count} ingreso(s) quedaron sin categoría.",
+        )
+    return redirect(_next_url(request, reverse("otherincomecategory_list")))
+
+
 # --- Customer ---
 
 @login_required
@@ -358,7 +552,15 @@ def customer_list_view(request):
             c.whatsapp or "",
             c.department.name if c.department else "",
             "Sí" if c.active else "No",
-            {"edit": reverse("customer_edit", args=[c.id])},
+            _actions(
+                detail=reverse("customer_detail", args=[c.id]),
+                edit=reverse("customer_edit", args=[c.id]),
+                toggle=reverse("customer_toggle_active", args=[c.id]),
+                active=c.active,
+                delete=reverse("customer_delete", args=[c.id]),
+                confirm=f'¿Eliminar el cliente "{c.name}"?',
+                next=request.get_full_path(),
+            ),
         ])
     context = {
         "title": "Clientes",
@@ -386,19 +588,78 @@ def customer_form_view(request, pk=None):
     return render(request, "customer_form.html", {"title": title, "form": form})
 
 
+@login_required
+def customer_detail_view(request, pk):
+    """Detalle de un cliente con sus facturas de venta."""
+    obj = get_object_or_404(Customer, pk=pk)
+    invoices = (
+        SaleInvoice.objects
+        .filter(customer_obj=obj)
+        .select_related("customer_obj")
+        .order_by("-date", "-created_at")
+    )
+    context = {
+        "title": f"Cliente: {obj.name}",
+        "customer": obj,
+        "invoices": invoices,
+        "total_sold": sum((inv.get_total() for inv in invoices), 0),
+        "edit_url": reverse("customer_edit", args=[obj.id]),
+        "list_url": reverse("customer_list"),
+    }
+    return render(request, "customer_detail.html", context)
+
+
+@login_required
+@require_POST
+def customer_toggle_active(request, pk):
+    """Activa o desactiva un cliente desde la lista."""
+    obj = get_object_or_404(Customer, pk=pk)
+    obj.active = not obj.active
+    obj.save(update_fields=["active"])
+    verb = "activado" if obj.active else "desactivado"
+    messages.success(request, f"Cliente {verb} correctamente.")
+    return redirect(_next_url(request, reverse("customer_list")))
+
+
+@login_required
+@require_POST
+def customer_delete(request, pk):
+    """Elimina un cliente. Se bloquea si tiene facturas de venta asociadas."""
+    obj = get_object_or_404(Customer, pk=pk)
+    invoices_count = SaleInvoice.objects.filter(customer_obj=obj).count()
+    if invoices_count:
+        messages.error(
+            request,
+            f'No se puede eliminar el cliente "{obj.name}": tiene '
+            f"{invoices_count} factura(s) de venta asociada(s). "
+            "Desactívelo en su lugar.",
+        )
+        return redirect(_next_url(request, reverse("customer_list")))
+    obj.delete()
+    messages.success(request, f'Cliente "{obj.name}" eliminado correctamente.')
+    return redirect(_next_url(request, reverse("customer_list")))
+
+
 # --- Expense ---
 
 @login_required
 def expense_list_view(request):
     rows = []
     sort_values = []
-    for e in Expense.objects.select_related("category"):
+    # Orden: los más recientes primero (`-created_at` desempata a igual fecha).
+    for e in Expense.objects.select_related("category").order_by("-created_at"):
         rows.append([
             e.date.strftime("%d/%m/%Y"),
             e.category.name if e.category else "",
             e.description or "",
             _sortable_cell(e.amount),
-            {"edit": reverse("expense_edit", args=[e.id])},
+            _actions(
+                detail=reverse("expense_detail", args=[e.id]),
+                edit=reverse("expense_edit", args=[e.id]),
+                delete=reverse("expense_delete", args=[e.id]),
+                confirm=f'¿Eliminar el gasto del {e.date.strftime("%d/%m/%Y")}?',
+                next=request.get_full_path(),
+            ),
         ])
         sort_values.append(["", "", "", float(e.amount), ""])
     context = {
@@ -427,19 +688,49 @@ def expense_form_view(request, pk=None):
     return render(request, "expense_form.html", {"title": title, "form": form})
 
 
+@login_required
+def expense_detail_view(request, pk):
+    """Detalle de un gasto."""
+    obj = get_object_or_404(Expense, pk=pk)
+    context = {
+        "title": f"Gasto: {obj.date.strftime('%d/%m/%Y')}",
+        "expense": obj,
+        "edit_url": reverse("expense_edit", args=[obj.id]),
+        "list_url": reverse("expense_list"),
+    }
+    return render(request, "expense_detail.html", context)
+
+
+@login_required
+@require_POST
+def expense_delete(request, pk):
+    """Elimina un gasto."""
+    obj = get_object_or_404(Expense, pk=pk)
+    obj.delete()
+    messages.success(request, "Gasto eliminado correctamente.")
+    return redirect(_next_url(request, reverse("expense_list")))
+
+
 # --- OtherIncome ---
 
 @login_required
 def otherincome_list_view(request):
     rows = []
     sort_values = []
-    for oi in OtherIncome.objects.select_related("category"):
+    # Orden: fecha descendente y, a igual fecha, el más reciente primero.
+    for oi in OtherIncome.objects.select_related("category").order_by("-date", "-created_at"):
         rows.append([
             oi.date.strftime("%d/%m/%Y"),
             oi.category.name if oi.category else "",
             oi.description or "",
             _sortable_cell(oi.amount),
-            {"edit": reverse("otherincome_edit", args=[oi.id])},
+            _actions(
+                detail=reverse("otherincome_detail", args=[oi.id]),
+                edit=reverse("otherincome_edit", args=[oi.id]),
+                delete=reverse("otherincome_delete", args=[oi.id]),
+                confirm=f'¿Eliminar el ingreso del {oi.date.strftime("%d/%m/%Y")}?',
+                next=request.get_full_path(),
+            ),
         ])
         sort_values.append(["", "", "", float(oi.amount), ""])
     context = {
@@ -466,6 +757,29 @@ def otherincome_form_view(request, pk=None):
     else:
         form = OtherIncomeForm(instance=obj)
     return render(request, "otherincome_form.html", {"title": title, "form": form})
+
+
+@login_required
+def otherincome_detail_view(request, pk):
+    """Detalle de un otro ingreso."""
+    obj = get_object_or_404(OtherIncome, pk=pk)
+    context = {
+        "title": f"Otro ingreso: {obj.date.strftime('%d/%m/%Y')}",
+        "otherincome": obj,
+        "edit_url": reverse("otherincome_edit", args=[obj.id]),
+        "list_url": reverse("otherincome_list"),
+    }
+    return render(request, "otherincome_detail.html", context)
+
+
+@login_required
+@require_POST
+def otherincome_delete(request, pk):
+    """Elimina un otro ingreso."""
+    obj = get_object_or_404(OtherIncome, pk=pk)
+    obj.delete()
+    messages.success(request, "Otro ingreso eliminado correctamente.")
+    return redirect(_next_url(request, reverse("otherincome_list")))
 
 
 @login_required

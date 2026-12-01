@@ -1,0 +1,64 @@
+{% extends "layout.html" %}
+{% block title %}Categoría: {{ otherincomecategory.name }}{% endblock %}
+{% block content %}
+<div class="container container--mid">
+  <header class="page-header">
+    <div>
+      <h1>{{ otherincomecategory.name }}</h1>
+      <p class="page-header__sub">
+        {{ incomes|length }} ingreso(s) — total C$ {{ total }}
+      </p>
+    </div>
+    <a href="{{ edit_url }}" class="btn btn--primary">
+      <i class="material-icons material-icons--sm icon--gap-sm">edit</i> Editar
+    </a>
+  </header>
+
+  <div class="card card--table">
+    <div class="table-wrap">
+      <table class="table table--striped">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Descripción</th>
+            <th class="text-end">Monto</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for i in incomes %}
+            <tr>
+              <td class="text-nowrap">{{ i.date|date:"d/m/Y" }}</td>
+              <td>{{ i.description|default:"—" }}</td>
+              <td class="text-end text-num">C$ {{ i.amount }}</td>
+              <td class="text-end">
+                <a href="{% url 'otherincome_detail' i.id %}" class="icon-btn"
+                   aria-label="Ver ingreso" title="Ver">
+                  <i class="material-icons material-icons--sm">visibility</i>
+                </a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="text-muted">No hay ingresos en esta categoría.</td></tr>
+          {% endfor %}
+        </tbody>
+        {% if incomes %}
+        <tfoot>
+          <tr>
+            <th colspan="2" class="text-end">Total</th>
+            <th class="text-end text-num">C$ {{ total }}</th>
+            <th></th>
+          </tr>
+        </tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+
+  <footer class="d-flex flex-wrap gap-2 mt-4">
+    <a href="{{ list_url }}" class="btn btn--ghost">
+      <i class="material-icons material-icons--sm icon--gap-sm">arrow_back</i> Volver
+    </a>
+  </footer>
+</div>
+{% endblock %}

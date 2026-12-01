@@ -125,7 +125,10 @@ class PurchaseInvoice(models.Model):
         return f"Purchase Invoice #{self.id} - {self.supplier}"
 
     class Meta:
-        ordering = ['-date']
+        # `-date` ordena por fecha descendente; `-created_at` desempata las
+        # facturas con la misma fecha poniendo primero la más reciente
+        # (la última agregada).
+        ordering = ['-date', '-created_at']
 
 
 class Purchase(models.Model):
@@ -260,7 +263,10 @@ class SaleInvoice(models.Model):
         return f"Sale Invoice #{self.id} - {self.customer_obj.name}"
 
     class Meta:
-        ordering = ['-date']
+        # `-date` ordena por fecha descendente; `-created_at` desempata las
+        # facturas con la misma fecha poniendo primero la más reciente
+        # (la última agregada).
+        ordering = ['-date', '-created_at']
 
 
 class Sale(models.Model):

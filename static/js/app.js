@@ -9,7 +9,7 @@
  *   - drawer        Menú lateral (abrir/cerrar, Esc, foco)
  *   - tabs          Pestañas
  *   - gallery       Galería de imágenes de producto
- *   - dismiss       Cierre de mensajes (toasts)
+ *   - dismiss       Popups de mensajes (cierre manual y automático)
  *   - autosubmit    Auto-envío de formularios (filtros)
  *   - lines         Formset de líneas de factura (subtotales, quitar filas)
  *   - photos        Formset de fotos de producto
@@ -227,18 +227,51 @@
         });
     }
 
-    /* --- Cierre de mensajes ----------------------------- */
-    /* Atributos: data-dismiss (contenedor del mensaje). */
+    /* --- Popups de mensajes (toasts) --------------------- */
+    /* Atributos:
+     *   data-dismiss        mensaje (popup flotante)
+     *   data-dismiss-close  botón "✕" para cerrarlo
+     *   data-toast-stack    contenedor de los popups
+     *
+     * Los mensajes de éxito e información se cierran solos a los pocos
+     * segundos. Los de error y advertencia se quedan hasta que el
+     * usuario los cierre: son importantes y no deben pasar desapercibidos.
+     */
     function initDismiss() {
+        var AUTO_CLOSE_MS = 5000;
+        var EXIT_ANIM_MS = 200;
+
         all("[data-dismiss]").forEach(function (el) {
             if (el.dataset.dismissReady === "1") return;
             el.dataset.dismissReady = "1";
 
+            var timer = null;
+
+            // Quita el popup del DOM tras la animación de salida.
+            function close() {
+                if (timer) {
+                    clearTimeout(timer);
+                    timer = null;
+                }
+                if (!el.isConnected) return;
+                el.classList.add("is-leaving");
+                window.setTimeout(function () {
+                    if (el.parentNode) el.parentNode.removeChild(el);
+                }, EXIT_ANIM_MS);
+            }
+
             on(el, "click", function (event) {
                 if (event.target.closest("[data-dismiss-close]")) {
-                    el.hidden = true;
+                    close();
                 }
             });
+
+            // Solo se auto-cierran los mensajes no críticos.
+            var isCritical = el.classList.contains("toast--error") ||
+                el.classList.contains("toast--warning");
+            if (!isCritical) {
+                timer = window.setTimeout(close, AUTO_CLOSE_MS);
+            }
         });
     }
 

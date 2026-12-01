@@ -91,6 +91,60 @@ Para añadir el filtro `?tag=<id>` en una lista dedicada
    "Filtro `?tag=<id>`" y, si la columna de etiquetas se ve, en
    [`docs/frontend.md`](frontend.md#barra-de-filtro-por-etiqueta).
 
+### Nueva acción rápida en un listado
+
+Para añadir una acción (Ver, Editar, Activar/Desactivar, Eliminar…) a
+la columna de acciones de un listado:
+
+1. **Si la acción no existe todavía**, crea la vista:
+   - Botón de enlace (Ver/Editar) → vista GET que renderiza un
+     template `<m>_detail.html` o reutiliza el formulario.
+   - Botón de POST (Activar/Eliminar) → vista con `@login_required` y
+     `@require_POST`, en `stock/views.py`, más su ruta `path()` en
+     `stock/urls.py`.
+2. **En la vista de lista**, construye el objeto de acciones con el
+   helper `_actions(**kwargs)` (descarta las claves `None`):
+   ```python
+   _actions(
+       detail=reverse("m_detail", args=[obj.id]),
+       edit=reverse("m_edit", args=[obj.id]),
+       toggle=reverse("m_toggle_active", args=[obj.id]),
+       active=obj.active,
+       delete=reverse("m_delete", args=[obj.id]),
+       confirm=f'¿Eliminar "{obj.name}"?',
+       next=request.get_full_path(),
+   )
+   ```
+3. **Si es un POST**, usa `_next_url(request, fallback)` para
+   redirigir: lee `next` del POST (así se preservan filtros y
+   pestañas) y, si no viene, cae al listado del modelo.
+4. **Si la acción es destructiva**, ponle una `confirm` en español con
+   el nombre del objeto. La confirmación se dispara sola (el parcial
+   `includes/grid_table.html` la aplica por delegación de eventos).
+5. **Si borra algo con dependencias**, pon una **guarda de
+   integridad**: comprueba las relaciones y, si las hay, muestra un
+   `messages.error` explicativo en vez de borrar. Ejemplos:
+   `category_delete` (productos por `CASCADE`), `customer_delete`
+   (facturas por `PROTECT`).
+6. **Si es un soft-delete** (activar/desactivar), el modelo necesita
+   el campo `active`. Si no lo tiene, no añadas la acción: no inventes
+   el campo.
+7. Documentar en:
+   - [`docs/vistas-y-urls.md`](vistas-y-urls.md) § "Acciones rápidas
+     en los listados" (tabla de acciones por listado) y § "Vistas de
+     borrado" (guardas).
+   - [`docs/frontend.md`](frontend.md) § "Qué acciones muestra cada
+     listado" y la lista de templates (si creaste un `<m>_detail.html`).
+   - [`docs/estilos.md`](estilos.md) si añadiste una clase CSS nueva.
+
+> **No añadas "Editar" a las facturas**: las rutas
+> `/compras/<pk>/edit/` y `/ventas/<pk>/edit/` devuelven 404 a
+> propósito. Las facturas se corrigen anulando y creando una nueva.
+>
+> **No añadas "Anular"/"Reactivar" a los listados de facturas**: la
+> razón de anulación es obligatoria y se pide en el detalle, con la
+> factura a la vista.
+
 ### Cambio en `Purchase.save()` / `Purchase.delete()` / `Sale.save()` / `Sale.delete()`
 
 > **Cambio crítico**. Actualizar **obligatoriamente** y con detalle:

@@ -114,7 +114,13 @@ Para cada modelo simple `m` de
 | URL | Nombre | Vista |
 |---|---|---|
 | `/m/new/` | `m_new` | `m_form_view` |
+| `/m/<pk>/` | `m_detail` | `m_detail_view` |
 | `/m/<pk>/edit/` | `m_edit` | `m_form_view` |
+| `/m/<pk>/delete/` | `m_delete` | `m_delete` (POST) |
+
+Además, `customer` tiene `/customer/<pk>/toggle-active/` (nombre
+`customer_toggle_active`, POST) para activar/desactivar clientes, igual
+que `product_toggle_active`.
 
 ---
 
@@ -153,6 +159,88 @@ Particularidades por modelo:
   (serializado como "Sí"/"No"); usa `select_related("department")`.
 - `expense` / `otherincome`: lista con `Fecha` (`dd/mm/YYYY`),
   `Categoría`, `Descripción`, `Monto`; usa `select_related("category")`.
+
+### Acciones rápidas en los listados
+
+Cada listado expone en la última columna las acciones que ese modelo
+admite realmente. No se inventan acciones: si no existe la vista o el
+endpoint, el icono no aparece.
+
+| Listado | Ver | Editar | Activar/Desactivar | Eliminar |
+|---|---|---|---|---|
+| `/product/` | sí | sí | sí | — |
+| `/compras/`, `/ventas/` | sí | — | — | — |
+| `/customer/` | sí | sí | sí | sí |
+| `/expense/`, `/otherincome/` | sí | sí | — | sí |
+| `/category/`, `/tag/`, `/expensecategory/`, `/otherincomecategory/` | sí | sí | — | sí |
+
+> **Anular/Reactivar facturas NO aparecen en los listados.** Siguen
+> siendo exclusivas del detalle de la factura (`/compras/<pk>/`,
+> `/ventas/<pk>/`), porque la razón de anulación es obligatoria y se
+> pide en contexto, con la factura a la vista.
+>
+> **Las facturas no se pueden editar** (las rutas `/compras/<pk>/edit/`
+> y `/ventas/<pk>/edit/` devuelven 404), así que tampoco hay icono
+> "Editar" en esos listados.
+
+El objeto de acciones de la última celda se construye con el helper
+`_actions(**kwargs)` de `stock/views.py`, que descarta las claves con
+valor `None`:
+
+```python
+_actions(
+    detail=reverse("customer_detail", args=[c.id]),
+    edit=reverse("customer_edit", args=[c.id]),
+    toggle=reverse("customer_toggle_active", args=[c.id]),
+    active=c.active,
+    delete=reverse("customer_delete", args=[c.id]),
+    confirm=f'¿Eliminar el cliente "{c.name}"?',
+    next=request.get_full_path(),
+)
+```
+
+- `detail` / `edit`: enlaces GET.
+- `toggle` / `delete`: mini-form POST con el token CSRF.
+- `confirm`: texto de la confirmación que se pide antes de eliminar.
+- `next`: `request.get_full_path()` — preserva filtros (`?tag=`) y
+  pestañas (`?tab=`) al volver del POST.
+
+Todas las vistas POST de acción usan el helper `_next_url(request,
+fallback)`, que lee `next` del POST y, si no viene, redirige al
+listado del modelo.
+
+### Vistas de borrado (`<m>_delete`)
+
+Vistas con `@login_required` y `@require_POST`. Todas devuelven
+`messages.success` y redirigen al listado.
+
+**Guardas de integridad** (impiden borrar algo que rompería el
+histórico):
+
+| Vista | Guarda |
+|---|---|
+| `category_delete` | Bloquea si la categoría tiene productos (borrarla los arrastraría por `CASCADE`). Mensaje: *"No se puede eliminar la categoría X: tiene N producto(s) asociado(s)."* |
+| `customer_delete` | Bloquea si el cliente tiene facturas de venta (FK con `PROTECT`). Mensaje: *"No se puede eliminar el cliente X: tiene N factura(s) de venta asociada(s). Desactívelo en su lugar."* |
+| `tag_delete` | Permite borrar; avisa cuántos productos quedaron sin la etiqueta (`messages.info`). El M2M no es cascada. |
+| `expensecategory_delete` | Permite borrar; los gastos quedan sin categoría (`SET_NULL`). Avisa cuántos. |
+| `otherincomecategory_delete` | Permite borrar; los ingresos quedan sin categoría (`SET_NULL`). Avisa cuántos. |
+| `expense_delete`, `otherincome_delete` | Sin dependencias: borran directamente. |
+
+### Vistas de detalle (`<m>_detail_view`)
+
+Vistas GET con `@login_required` que renderizan el template
+`<m>_detail.html` con el objeto, sus datos y sus registros
+relacionados:
+
+| Vista | Template | Contenido |
+|---|---|---|
+| `customer_detail_view` | `customer_detail.html` | Datos de contacto, departamento, notas y sus facturas de venta con total. |
+| `category_detail_view` | `category_detail.html` | Productos de la categoría con stock y precio. |
+| `tag_detail_view` | `tag_detail.html` | Productos con la etiqueta, con su categoría. |
+| `expensecategory_detail_view` | `expensecategory_detail.html` | Gastos de la categoría con total. |
+| `otherincomecategory_detail_view` | `otherincomecategory_detail.html` | Ingresos de la categoría con total. |
+| `expense_detail_view` | `expense_detail.html` | Ficha del gasto (fecha, categoría, descripción, monto). |
+| `otherincome_detail_view` | `otherincome_detail.html` | Ficha del otro ingreso. |
 
 ## Vistas dedicadas
 
@@ -211,11 +299,31 @@ mini-form POST de activar/desactivar). Renderiza `product_list.html`.
 ### `purchase_list_view(request)` / `sale_list_view(request)`
 
 Listas de facturas. Cada fila serializa `Fecha` (`dd/mm/YYYY`), parte
-(`supplier` o `customer_obj.name`), resumen de líneas
-(`cantidad × producto`), total y estado (`Activa` / `Anulada`).
+(`supplier` o `customer_obj.name`), la lista de líneas
+(`cantidad × producto`, **una por línea**), total y estado
+(`Activa` / `Anulada`).
 Aceptan filtro opcional `?tag=<id>` (facturas con al menos una
 línea cuyo producto tenga la etiqueta). Renderizan
 `purchase_list.html` / `sale_list.html`.
+
+> **Los items van uno por línea.** La celda de productos se construye
+> con `"\n".join(...)` y el template marca esa columna como multilínea
+> (`multiline_columns="[2]"`), de modo que cada item de la factura
+> ocupa su propia línea. Una factura puede tener 13 o más productos y
+> en un solo párrafo la lista resultaba ilegible. Ver
+> [`frontend.md`](frontend.md#columnas-multilínea).
+
+**Orden**: `order_by("-date", "-created_at")` — fecha descendente y, a
+igual fecha, **la factura agregada más recientemente primero**. El
+desempate por `created_at` es necesario porque Grid.js usa un
+ordenamiento estable: las filas que empatan conservan el orden del
+`data_json`, así que el criterio de desempate debe fijarlo la vista.
+Ver [`frontend.md`](frontend.md#desempate-en-los-ordenamientos-de-gridjs).
+
+Los listados de gastos (`expense_list_view`) y otros ingresos
+(`otherincome_list_view`) aplican el mismo criterio
+(`-created_at` y `-date` + `-created_at` respectivamente), de modo que
+los cuatro listados son consistentes entre sí.
 
 > **Anular/Reactivar no se exponen en los listados**: las listas solo
 > muestran el botón "Ver" para cada fila. Para anular o reactivar

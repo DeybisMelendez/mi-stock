@@ -147,7 +147,12 @@ proveedor.
   `VoidedInvoiceLine` y recrea las líneas (vía `Purchase.save()` que
   reaplica stock y costo). Limpia los campos de anulación.
 - `__str__` → `"Purchase Invoice #{id} - {supplier}"`
-- `Meta.ordering = ['-date']`
+- `Meta.ordering = ['-date', '-created_at']`
+
+> **Desempate por fecha**: `created_at` (momento real de creación) desempata
+> las facturas que tienen la misma `date`, de modo que la **más reciente
+> aparece primero**. Es el criterio que usa el listado de compras. Ver
+> [`frontend.md`](frontend.md#desempate-en-los-ordenamientos-de-gridjs).
 
 ## Purchase
 
@@ -197,7 +202,12 @@ cliente.
   `VoidedInvoiceLine` y recrea las líneas (vía `Sale.save()` que
   descuenta stock). Limpia los campos de anulación.
 - `__str__` → `"Sale Invoice #{id} - {customer}"`
-- `Meta.ordering = ['-date']`
+- `Meta.ordering = ['-date', '-created_at']`
+
+> **Desempate por fecha**: `created_at` (momento real de creación) desempata
+> las facturas que tienen la misma `date`, de modo que la **más reciente
+> aparece primero**. Es el criterio que usa el listado de ventas. Ver
+> [`frontend.md`](frontend.md#desempate-en-los-ordenamientos-de-gridjs).
 
 ## Sale
 

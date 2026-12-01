@@ -60,6 +60,13 @@ templates/
 ├── invoice_form.html        # Factura compra/venta + formset + subtotales
 ├── product_detail.html      # Detalle de producto con galería
 ├── invoice_detail.html      # Detalle de factura
+├── customer_detail.html     # Detalle de cliente + sus facturas
+├── category_detail.html     # Detalle de categoría + sus productos
+├── tag_detail.html          # Detalle de etiqueta + sus productos
+├── expensecategory_detail.html    # Detalle de categoría de gasto
+├── otherincomecategory_detail.html # Detalle de categoría de otro ingreso
+├── expense_detail.html      # Detalle de gasto
+├── otherincome_detail.html  # Detalle de otro ingreso
 ├── home.html                # Dashboard con KPIs y Chart.js
 ├── month_result.html        # Estado de resultados mensual
 ├── top_products.html        # Reporte: productos más vendidos
@@ -120,7 +127,7 @@ reejecutar sin duplicar listeners) y expone `window.MiStock` con
 | **drawer** | `data-drawer`, `data-drawer-toggle`, `data-drawer-close`, `data-drawer-backdrop` | Abre/cierra el menú lateral. Cierra con `Esc` o con el backdrop; bloquea el scroll del body; mueve el foco. |
 | **tabs** | `data-tabs`, `data-tab="clave"`, `data-tab-panel="clave"`, `data-tabs-url="true"`, `data-tabs-scope` | Alterna paneles. Con `data-tabs-url` sincroniza el estado con `?tab=`. `data-tabs-scope` delimita el ámbito de los paneles (por defecto, el padre del nav). |
 | **gallery** | `data-gallery`, `data-gallery-main`, `data-gallery-thumb`, `data-gallery-src` | Cambia la imagen principal al pulsar una miniatura. |
-| **dismiss** | `data-dismiss`, `data-dismiss-close` | Cierra los mensajes (toasts). |
+| **dismiss** | `data-dismiss`, `data-dismiss-close`, `data-toast-stack` | Popups de mensajes: cierre manual con el botón "✕" y cierre automático de los mensajes no críticos. |
 | **autosubmit** | `data-autosubmit` | Envía el formulario al cambiar un `<select>` (filtro por etiqueta). |
 | **lines** | `data-lines`, `data-lines-kind`, `data-lines-prefix`, `data-lines-body`, `data-lines-source`, `data-lines-add`, `data-lines-remove`, `data-lines-subtotal`, `data-lines-hint`, `data-lines-total`, `data-lines-empty` | Formset de líneas de factura: autofill de precio, subtotales por línea, total general y quitar líneas. |
 | **photos** | `data-photos`, `data-photos-prefix`, `data-photos-body`, `data-photos-source`, `data-photos-add` | Formset de fotos de producto: clona filas y actualiza `TOTAL_FORMS`. |
@@ -183,13 +190,42 @@ Material, idioma español). Se incluye con `{% include ... with ... only %}`:
 | `sort_values_json` | (opcional) JSON array paralelo a `data_json` con valores numéricos de ordenamiento. Si se omite o queda `[]`, todas las columnas se ordenan lexicográficamente. Ver "Celdas ordenables". |
 | `no_actions` | pasar `True` para tablas de solo lectura (reportes) |
 | `empty_message` | mensaje cuando no hay registros |
+| `multiline_columns` | (opcional) lista de índices de columnas cuyas celdas respetan los saltos de línea del texto. Ver "Columnas multilínea". |
+
+**Anchos de columna dinámicos**: la tabla se dimensiona sola. El
+parcial se crea con `autoWidth: false` para que Grid.js **no** mida el
+contenido ni escriba `width`/`min-width` inline en cada `<th>`, y el
+CSS usa `table-layout: auto` para que el navegador reparta el espacio
+según el contenido real de cada columna.
+
+> **Por qué `autoWidth: false`.** Con la opción por defecto
+> (`autoWidth: true`), Grid.js mide las celdas y escribe
+> `min-width: 140px; width: 140px` inline en el encabezado, calculados
+> a partir del **largo del texto del encabezado**, no del contenido.
+> Como los estilos inline ganan sobre el CSS, `table-layout: auto` no
+> podía reducirlos: una columna como "Costo Promedio" ocupaba 140px
+> aunque sus datos midieran 46px, y la tabla se desbordaba con scroll
+> horizontal. Sin los anchos inline, el navegador reparte el ancho y la
+> tabla cabe en el contenedor.
+>
+> La **columna de acciones** sí conserva un `width` explícito (calculado
+> según el número de iconos): es la única que necesita un ancho
+> conocido, porque sus botones no deben partirse en varias líneas.
 
 **Celda de acciones**: si la tabla tiene acciones (default), la última celda
 de cada fila es un objeto (o string JSON) con las URLs a renderizar como
 iconos:
 
 ```json
-{"detail": "...", "edit": "...", "toggle": "..."}
+{
+  "detail": "/customer/3/",
+  "edit": "/customer/3/edit/",
+  "toggle": "/customer/3/toggle-active/",
+  "active": false,
+  "delete": "/customer/3/delete/",
+  "confirm": "¿Eliminar el cliente \"Juan Pérez\"?",
+  "next": "/customer/?tag=2"
+}
 ```
 
 El parcial soporta los siguientes tipos de acción:
@@ -201,9 +237,38 @@ El parcial soporta los siguientes tipos de acción:
   `<input id="csrf-token">` que el layout base `layout.html` añade
   (dentro del bloque `{% if user.is_authenticated %}`, por lo que
   solo aparece para sesiones autenticadas) y preservando `next`.
+- `delete` → mini-form POST con icono `delete` (Eliminar), en rojo al
+  pasar el ratón. Va precedido de un separador vertical
+  (`.row-actions__sep`) para que no se confunda con la navegación.
+
+Claves auxiliares:
+
+- `active` → booleano con el estado actual; elige el icono del `toggle`.
+- `confirm` → texto de la confirmación (`window.confirm`) que se pide
+  **antes de eliminar**. Se aplica al mini-form de `delete`.
+- `toggle_confirm` → texto de la confirmación del `toggle`.
+- `next` → URL a la que se vuelve tras el POST. Las vistas la rellenan
+  con `request.get_full_path()` para preservar filtros (`?tag=`) y
+  pestañas (`?tab=`).
+
+> **Por qué la confirmación usa delegación de eventos.** Grid.js
+> reconstruye las celdas al ordenar o paginar, clonando el nodo del
+> `formatter`. Un `addEventListener` directo al mini-form se pierde en
+> el clonado (el atributo `data-confirm` sí sobrevive), así que la
+> confirmación **no se dispararía**. La solución es un único listener
+> `submit` delegado sobre el contenedor del grid, que busca el
+> `data-confirm` del formulario que originó el evento.
+
+> **Ancho de la columna de acciones.** El parcial calcula el ancho
+> mínimo necesario a partir de la fila con más acciones (32px por
+> icono + separación, más 12px si hay separador) y lo pasa a Grid.js
+> como `width`/`minWidth` de esa columna. Sin esto, Grid.js deja la
+> columna demasiado estrecha y los botones se parten en varias líneas.
+> En escritorio los iconos se mantienen en una sola línea
+> (`flex-wrap: nowrap`); en móvil el wrap se permite de nuevo.
 
 > **Anular/Reactivar facturas no se exponen en los listados**. Las
-> acciones `void` y `reactivate` ya no se serializan en las vistas
+> acciones `void` y `reactivate` no se serializan en las vistas
 > `purchase_list_view` y `sale_list_view`. Esas operaciones se hacen
 > exclusivamente desde el detalle
 > ([`invoice_detail.html`](invoice_detail.html)),
@@ -211,6 +276,55 @@ El parcial soporta los siguientes tipos de acción:
 > contexto. Ver [`vistas-y-urls.md`](vistas-y-urls.md) §
 > "`void_purchase_invoice` / `void_sale_invoice`" y §
 > "`purchase_list_view` / `sale_list_view`".
+
+#### Qué acciones muestra cada listado
+
+Cada listado expone solo las acciones que ese modelo admite. Ver
+[`vistas-y-urls.md`](vistas-y-urls.md) § "Acciones rápidas en los
+listados" para la tabla completa.
+
+| Listado | Iconos en la columna de acciones |
+|---|---|
+| `/product/` | Ver, Editar, Activar/Desactivar |
+| `/compras/`, `/ventas/` | Ver |
+| `/customer/` | Ver, Editar, Activar/Desactivar, Eliminar |
+| `/expense/`, `/otherincome/` | Ver, Editar, Eliminar |
+| `/category/`, `/tag/`, `/expensecategory/`, `/otherincomecategory/` | Ver, Editar, Eliminar |
+| Reportes (`top-productos`, ventas por depto/etiqueta) | Ninguno (`no_actions=True`) |
+
+#### Columnas multilínea
+
+Algunas celdas necesitan conservar los saltos de línea del texto. El
+caso principal son los **items de una factura**: la lista de productos
+de una compra o venta puede tener muchas líneas y en un solo párrafo
+resulta ilegible.
+
+La vista entrega los items separados por `\n` y el listado marca la
+columna como multilínea:
+
+```python
+# stock/views.py — purchase_list_view / sale_list_view
+"\n".join(f"{i.quantity} × {i.product.name}" for i in inv.items.all())
+```
+
+```django
+{% include "includes/grid_table.html" with ... multiline_columns="[2]" only %}
+```
+
+El parcial envuelve esas celdas en un `<span class="cell--multiline">`,
+cuyo CSS aplica `white-space: pre-line` para que los saltos se
+respeten.
+
+> **Por qué el envoltado se hace en el mapeo de datos y no en el
+> `formatter` de la columna.** Grid.js convierte un nodo DOM a
+> `outerHTML` (string) en su método `cast`, y el `formatter` se ejecuta
+> sobre ese string ya convertido: devolver un nodo desde el `formatter`
+> no produce nada en la celda. En cambio, en el mapeo de `rawData` a
+> `data` el nodo DOM se conserva (como ya se hacía con la celda de
+> acciones).
+>
+> La búsqueda de Grid.js sigue funcionando: filtra sobre el texto
+> plano de los datos originales, no sobre el DOM.
 
 #### Celdas ordenables (columnas numéricas)
 
@@ -273,6 +387,45 @@ vistas puramente textuales (categorías, tags, categorías de gastos,
 categorías de otros ingresos, clientes) pasan `sort_values_json = []`
 y conservan el orden lexicográfico.
 
+### Desempate en los ordenamientos de Grid.js
+
+Grid.js usa un **ordenamiento estable**: cuando dos filas empatan en la
+columna por la que el usuario está ordenando, **conservan su orden
+relativo original**, es decir, el del array `data_json` que entrega la
+vista.
+
+Esto tiene una consecuencia importante: **el desempate de los listados se
+define en Python, no en JavaScript**. Si dos facturas tienen la misma
+fecha, el orden entre ellas lo fija el `order_by` de la vista.
+
+Por eso las vistas con columna de fecha ordenan explícitamente por
+`created_at` como segundo criterio:
+
+```python
+invoices = PurchaseInvoice.objects.all().order_by("-date", "-created_at")
+```
+
+Así, a igual fecha, **la factura agregada más recientemente aparece
+primero**. Lo mismo aplica cuando el usuario ordena por otra columna
+(cualquiera): las filas que empatan mantienen ese mismo orden, porque
+el orden base de `data_json` ya es "más reciente primero".
+
+Criterio por modelo:
+
+| Listado | Orden | Desempate |
+|---|---|---|
+| Compras (`/compras/`) | `-date` | `-created_at` |
+| Ventas (`/ventas/`) | `-date` | `-created_at` |
+| Gastos (`/expense/`) | `-created_at` | — (ya es el criterio único) |
+| Otros ingresos (`/otherincome/`) | `-date` | `-created_at` |
+
+Los cuatro listados quedan así consistentes entre sí.
+
+> `created_at` es `DateTimeField(auto_now_add=True)`: registra el
+> momento real de creación con precisión de microsegundos, así que
+> distingue el orden de inserción incluso entre registros creados en el
+> mismo segundo.
+
 ### `field.html` — Render de un campo de formulario
 
 Sustituye a `form.as_div` para controlar el markup y el estilo.
@@ -308,20 +461,38 @@ Incluida por los tres templates de reportes (`top_products.html`,
 resaltado) y `periods` (lista de pares `(clave, etiqueta)` alimentada
 por la constante `REPORT_PERIODS` de `views.py`).
 
-### `messages.html` — Toasts
+### `messages.html` — Popups de mensajes (toasts)
 
-Renderiza los `messages` de Django como toasts descartables:
+Renderiza los `messages` de Django como **popups flotantes**: no ocupan
+espacio en el flujo del documento, se superponen al contenido.
 
 ```html
-<article class="toast toast--success" data-dismiss>
-    <i class="material-icons material-icons--sm">check_circle</i>
-    <div class="toast__text">{{ message }}</div>
-    <button type="button" class="toast__close" data-dismiss-close>…</button>
-</article>
+<div class="toast-stack" data-toast-stack>
+    <article class="toast toast--success" data-dismiss>
+        <i class="material-icons material-icons--sm">check_circle</i>
+        <div class="toast__text">{{ message }}</div>
+        <button type="button" class="toast__close" data-dismiss-close>…</button>
+    </article>
+</div>
 ```
 
-El tono se deriva de `message.tags` (`success`, `error`, `warning`, resto
-→ `info`).
+- `.toast-stack` es el contenedor `position: fixed` que apila los popups
+  (arriba a la derecha en escritorio, a todo el ancho en móvil). Ver
+  [`docs/estilos.md`](estilos.md).
+- El tono se deriva de `message.tags` (`success`, `error`, `warning`, resto
+  → `info`).
+
+### Detalles del módulo `dismiss`
+
+- **Cierre manual**: el botón "✕" (`data-dismiss-close`) añade la clase
+  `is-leaving` (animación `toast-out`) y quita el elemento del DOM a los
+  200 ms.
+- **Cierre automático**: los mensajes `success` e `info` se cierran solos a
+  los **5 segundos**. Los `error` y `warning` **no** se cierran solos:
+  son importantes y deben permanecer hasta que el usuario los cierre.
+- El temporizador se cancela si el usuario cierra el mensaje antes.
+- El módulo es idempotente (flag `dataset.dismissReady`), como el resto
+  de módulos.
 
 ## Templates de lista
 
@@ -477,6 +648,23 @@ Botones para volver a la lista y, según el estado de la factura,
 "Anular" (con `prompt()` JS pidiendo razón) o "Reactivar" (con
 `confirm()`). Si la factura está anulada, se muestra un banner rojo
 con la fecha, usuario y razón de la anulación.
+
+## Detalles de los modelos CRUD simples
+
+Siete templates de detalle, todos con la misma estructura: cabecera con
+el título y el botón "Editar", una `.card` con la información
+principal, una tabla con los registros relacionados y un pie con el
+botón "Volver".
+
+| Template | Contenido |
+|---|---|
+| `customer_detail.html` | Datos de contacto, departamento, notas; badge Activo/Inactivo; tabla de sus facturas de venta con total. El WhatsApp es un enlace a `wa.me`. |
+| `category_detail.html` | Tabla de los productos de la categoría (stock y precio), con enlace al detalle de cada producto. |
+| `tag_detail.html` | Tabla de los productos con la etiqueta, con su categoría. |
+| `expensecategory_detail.html` | Tabla de los gastos de la categoría, con total. |
+| `otherincomecategory_detail.html` | Tabla de los ingresos de la categoría, con total. |
+| `expense_detail.html` | Ficha del gasto: fecha, categoría (enlace), descripción y monto. |
+| `otherincome_detail.html` | Ficha del otro ingreso: fecha, categoría (enlace), descripción y monto. |
 
 ## `home.html` — Dashboard
 

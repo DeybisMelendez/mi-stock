@@ -164,6 +164,10 @@ Material Icons se carga desde el CDN en `layout.html`. Para usarlo:
 - `.icon--lg` — 2.75rem con opacidad 0.25 (placeholders).
 - `.icon-link` — quita el subrayado.
 - `.icon-btn` — botón que solo contiene un icono (reset de estilos nativos).
+- `.icon-btn--danger` — variante destructiva (eliminar). El color de
+  peligro solo aparece al pasar el ratón o al enfocar: la fila no debe
+  gritar "peligro". El `outline` del `:focus-visible` también usa
+  `--danger`.
 
 ### 5.4 Botones
 
@@ -232,6 +236,59 @@ izquierda mediante `::before`.
 | `.lines-total` | Celdas de total (cifras tabulares). |
 | `.lines-hint` | Texto auxiliar bajo un input (sugerencia de precio). |
 
+#### Anchos de columna de Grid.js
+
+Las tablas de los listados se dimensionan solas: el navegador reparte
+el ancho según el contenido real de cada columna.
+
+| Regla | Uso |
+|---|---|
+| `.gridjs-table { table-layout: auto }` | Reparto dinámico. **Requiere** que Grid.js no escriba `width`/`min-width` inline en los `<th>`: por eso el parcial crea la tabla con `autoWidth: false`. |
+| `.gridjs-table thead th { white-space: normal }` | El encabezado puede partirse en dos líneas. Con `nowrap`, un encabezado largo ("Costo Promedio") fijaba el ancho de la columna (140px) aunque el dato midiera 46px. |
+| `.gridjs-table tbody td { overflow-wrap: break-word }` | Palabras largas sin espacios (URLs, códigos) no desbordan la celda. |
+| `.card--table .gridjs-table { min-width: 560px }` | Solo en móvil (`max-width: 767px`). Sin este mínimo, `table-layout: auto` encogería la tabla para que cabiera en la pantalla y las columnas quedarían ilegibles; es preferible el scroll horizontal (`.gridjs-wrapper` ya lo tiene). |
+
+#### Celdas multilínea (`.cell--multiline`)
+
+| Clase | Uso |
+|---|---|
+| `.cell--multiline` | Envoltura de las celdas cuya columna está marcada como multilínea. Aplica `white-space: pre-line` para respetar los saltos de línea del texto. La usa la columna "Productos" de los listados de compras y ventas, donde cada item de la factura va en su propia línea. |
+
+```html
+<td class="gridjs-td">
+  <span class="cell--multiline">32 × Hanayamas
+4 × Lubricante Qiyi M-Lube</span>
+</td>
+```
+
+#### Acciones de fila (`.row-actions`)
+
+La última celda de las tablas de Grid.js agrupa los iconos de acción
+de cada fila.
+
+| Clase | Uso |
+|---|---|
+| `.row-actions` | Contenedor `inline-flex` de los iconos de acción. `flex-wrap: wrap` para que en pantallas estrechas bajen a otra línea en vez de desbordar. |
+| `.row-actions .icon-btn` | Los botones de acción tienen un área clickeable de 28×28px en escritorio (el glifo mide 16px). En móvil (`max-width: 767px`) crecen a 40×40px. |
+| `.row-actions__sep` | Separador vertical de 1×18px que precede a la acción destructiva, para que "Eliminar" no se confunda con la navegación. |
+
+```html
+<span class="row-actions">
+  <a class="icon-btn" title="Ver"><i class="material-icons material-icons--sm">visibility</i></a>
+  <a class="icon-btn" title="Editar"><i class="material-icons material-icons--sm">edit</i></a>
+  <span class="row-actions__sep" aria-hidden="true"></span>
+  <form method="post" action="/cliente/3/delete/" data-confirm="¿Eliminar el cliente?">
+    <button type="submit" class="icon-btn icon-btn--danger" title="Eliminar">
+      <i class="material-icons material-icons--sm">delete</i>
+    </button>
+  </form>
+</span>
+```
+
+> Los formularios de acción son `<form>` anidados dentro de la celda
+> (Grid.js los genera desde JS). El CSS los deja en `display: inline`
+> para que no se partan en dos líneas.
+
 ### 5.9 Tabs y segmentos
 
 ```html
@@ -253,7 +310,9 @@ izquierda mediante `::before`.
 | `.badge` + `--ok` / `--muted` / `--warn` / `--danger` / `--info` / `--accent` | Etiquetas de estado. |
 | `.alert` + `--danger` / `--warn` / `--success` / `--info` | Bloques de mensaje en la página. |
 | `.alert__icon` | Icono del alert (hereda el color). |
-| `.toast` + `--success` / `--error` / `--warning` | Mensajes de Django (barra superior). |
+| `.toast-stack` | Contenedor `position: fixed` de los popups de mensajes. Apila los toasts arriba a la derecha (escritorio) o a todo el ancho (móvil). No intercepta clics (`pointer-events: none`); los toasts individuales sí. |
+| `.toast` + `--success` / `--error` / `--warning` | Popup de mensaje de Django. Flota sobre el contenido (no ocupa espacio en el flujo). |
+| `.toast.is-leaving` | Estado de salida: el JS lo añade antes de quitar el elemento (animación `toast-out`). |
 | `.toast__text` / `.toast__close` | Piezas del toast. |
 
 ### 5.11 Formularios

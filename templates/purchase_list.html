@@ -14,7 +14,7 @@
   {% include "includes/tag_filter.html" with available_tags=available_tags selected_tag=selected_tag clear_url=clear_url only %}
 
   <div class="card card--table">
-    {% include "includes/grid_table.html" with container_id="gridjs-table" headers_json=headers_json data_json=data_json sort_values_json=sort_values_json|default:"[]" only %}
+    {% include "includes/grid_table.html" with container_id="gridjs-table" headers_json=headers_json data_json=data_json sort_values_json=sort_values_json|default:"[]" multiline_columns="[2]" only %}
   </div>
 </div>
 {% endblock %}

@@ -12,11 +12,21 @@ Parámetros (usar con `only`):
 - no_actions: pasar True (o cualquier valor verdadero) para tablas
   de solo lectura, sin columna de acciones
 - empty_message: mensaje cuando no hay registros
+- multiline_columns: lista de índices de columnas cuyas celdas
+  respetan los saltos de línea del texto (los items de una factura,
+  por ejemplo). Se les aplica la clase `cell--multiline`.
 
 Acciones soportadas en la última celda de cada fila (objeto JSON):
 - detail: URL -> icono "visibility" (Ver)
 - edit: URL -> icono "edit" (Editar)
 - toggle: URL -> mini-form POST con icono toggle_on/off (Activar/Desactivar)
+- delete: URL -> mini-form POST con icono "delete" (Eliminar, en rojo)
+
+Claves auxiliares:
+- active: booleano con el estado actual (elige el icono del toggle)
+- confirm: texto de la confirmación que se pide antes de eliminar
+- toggle_confirm: texto de la confirmación del activate/desactivate
+- next: URL a la que se vuelve tras la acción (preserva filtros y pestañas)
 
 Anular/Reactivar facturas se hace exclusivamente desde el detalle
 (`/compras/<pk>/`, `/ventas/<pk>/`), no desde los listados. Por eso
@@ -33,6 +43,31 @@ estas acciones no se serializan en las listas.
     const sortValues = {% if sort_values_json %}{{ sort_values_json|safe }}{% else %}[]{% endif %};
     const showActions = {% if no_actions %}false{% else %}true{% endif %};
     const emptyMessage = '{{ empty_message|default:"No hay registros."|escapejs }}';
+    // Columnas que respetan los saltos de línea del texto.
+    const multilineColumns = {% if multiline_columns %}{{ multiline_columns|safe }}{% else %}[]{% endif %};
+
+    // Ancho de la columna de acciones: 32px por icono + separación,
+    // con un mínimo razonable. Se calcula a partir de la fila con más
+    // acciones para que Grid.js no parta los botones en varias líneas.
+    const ACTIONS_ICON_WIDTH = 32;
+    const ACTIONS_MIN_WIDTH = 96;
+    let actionsWidth = ACTIONS_MIN_WIDTH;
+    if (showActions) {
+      rawData.forEach(function(row) {
+        const cell = row[row.length - 1];
+        let actions;
+        try { actions = typeof cell === 'string' ? JSON.parse(cell) : cell; }
+        catch (e) { actions = null; }
+        if (!actions) return;
+        let count = 0;
+        ['detail', 'edit', 'toggle', 'delete'].forEach(function(key) {
+          if (actions[key]) count++;
+        });
+        // El separador vertical añade un poco más de ancho.
+        const width = count * ACTIONS_ICON_WIDTH + (actions.delete ? 12 : 0) + 12;
+        if (width > actionsWidth) actionsWidth = width;
+      });
+    }
 
     if (rawData.length === 0) {
       container.innerHTML = '<div class="empty-state"><i class="material-icons">inbox</i><p>' + emptyMessage + '</p></div>';
@@ -76,10 +111,10 @@ estas acciones no se serializan en las listas.
       return a;
     }
 
-    function makeIconBtn(iconName, title) {
+    function makeIconBtn(iconName, title, extraClass) {
       const btn = document.createElement('button');
       btn.type = 'submit';
-      btn.className = 'icon-btn';
+      btn.className = 'icon-btn' + (extraClass ? ' ' + extraClass : '');
       btn.title = title;
       btn.setAttribute('aria-label', title);
       const i = document.createElement('i');
@@ -88,6 +123,22 @@ estas acciones no se serializan en las listas.
       btn.appendChild(i);
       return btn;
     }
+
+    // Confirmación de las acciones destructivas.
+    //
+    // Se usa delegación de eventos sobre el contenedor (no un listener
+    // por formulario) porque Grid.js reconstruye las celdas al ordenar
+    // o paginar: un listener directo se perdería al clonar el nodo,
+    // mientras que el `data-confirm` sí sobrevive al clonado.
+    container.addEventListener('submit', function(event) {
+      const form = event.target;
+      if (!form || form.tagName !== 'FORM') return;
+      const message = form.getAttribute('data-confirm');
+      if (!message) return;
+      if (!window.confirm(message)) {
+        event.preventDefault();
+      }
+    });
 
     // Determina qué columnas tienen sort numérico (a partir de sortValues).
     const numericCols = {};
@@ -100,6 +151,13 @@ estas acciones no se serializan en las listas.
 
     const data = rawData.map(function(row) {
       return row.map(function(cell, idx) {
+        // Columnas con saltos de línea (items de una factura): el
+        // texto llega con "\n" entre items y se envuelve en un span
+        // con `white-space: pre-line` para que los saltos se respeten.
+        if (multilineColumns.indexOf(idx) !== -1) {
+          return wrapMultiline(cell);
+        }
+
         // Última columna con acciones (si showActions)
         if (showActions && idx === row.length - 1) {
           let actions;
@@ -121,6 +179,21 @@ estas acciones no se serializan en las listas.
             const form = makePostForm(actions.toggle, { next: actions.next || window.location.pathname });
             form.appendChild(makeIconBtn(actions.active ? 'toggle_on' : 'toggle_off',
                                          actions.active ? 'Desactivar' : 'Activar'));
+            if (actions.toggle_confirm) form.setAttribute('data-confirm', actions.toggle_confirm);
+            span.appendChild(form);
+          }
+
+          if (actions && actions.delete) {
+            // Separador visual: la acción destructiva no debe
+            // confundirse con las de navegación.
+            const sep = document.createElement('span');
+            sep.className = 'row-actions__sep';
+            sep.setAttribute('aria-hidden', 'true');
+            span.appendChild(sep);
+
+            const form = makePostForm(actions.delete, { next: actions.next || window.location.pathname });
+            form.appendChild(makeIconBtn('delete', 'Eliminar', 'icon-btn--danger'));
+            if (actions.confirm) form.setAttribute('data-confirm', actions.confirm);
             span.appendChild(form);
           }
 
@@ -139,9 +212,28 @@ estas acciones no se serializan en las listas.
       return icon;
     }
 
+    // Envuelve el texto de una celda en un span que conserva los
+    // saltos de línea (CSS `white-space: pre-line`). Se usa en las
+    // columnas multilínea: los items de una factura van uno por línea.
+    function wrapMultiline(cell) {
+      const text = (cell && typeof cell === 'object' && 'display' in cell) ? cell.display : cell;
+      const span = document.createElement('span');
+      span.className = 'cell--multiline';
+      span.textContent = text === null || text === undefined ? '' : String(text);
+      return span;
+    }
+
     const columns = headers.map(function(header, index) {
       if (showActions && index === headers.length - 1) {
-        return { name: header, sort: false, formatter: function(cell) { return cell; } };
+        // La columna de acciones se dimensiona según cuántos iconos
+        // tenga la fila: si no, Grid.js la deja demasiado estrecha y
+        // los botones se parten en varias líneas.
+        return {
+          name: header,
+          sort: false,
+          width: actionsWidth + 'px',
+          formatter: function(cell) { return cell; }
+        };
       }
       const isNumeric = !!numericCols[index];
       if (isNumeric) {
@@ -176,6 +268,14 @@ estas acciones no se serializan en las listas.
       search: true,
       pagination: { limit: 25, summary: true },
       sort: true,
+      // `autoWidth: false` evita que Grid.js mida el contenido y
+      // escriba `width`/`min-width` inline en cada `<th>`. Con esos
+      // estilos inline el navegador no puede repartir las columnas:
+      // el ancho lo fijaba el largo del encabezado (p. ej. "Costo
+      // Promedio" ocupaba 140px aunque el dato midiera 46px).
+      // Sin inline widths, `table-layout: auto` deja que cada columna
+      // tome el ancho que necesita su contenido.
+      autoWidth: false,
       language: {
         search: { placeholder: 'Buscar...' },
         pagination: {
