@@ -212,20 +212,60 @@ misma línea, con el input primero).
 ## Formsets de líneas (definidos en `views.py`)
 
 ```python
+class LineItemFormSet(BaseInlineFormSet):
+    """Formset base de las líneas de factura."""
+
+    def _should_delete_form(self, form):
+        if super()._should_delete_form(form):
+            return True
+        data = getattr(form, "cleaned_data", None) or {}
+        return not data.get("product")
+
+
 PurchaseItemFormSet = inlineformset_factory(
     PurchaseInvoice, Purchase, PurchaseItemForm,
-    extra=1, can_delete=True,
+    formset=LineItemFormSet, extra=1, can_delete=True,
 )
 
 SaleItemFormSet = inlineformset_factory(
     SaleInvoice, Sale, SaleItemForm,
-    extra=1, can_delete=True,
+    formset=LineItemFormSet, extra=1, can_delete=True,
 )
 ```
 
 - `extra=1` → una fila vacía inicial.
 - `can_delete=True` → cada línea puede marcarse para borrar al guardar
   la factura.
+- `LineItemFormSet` → **ignora las líneas sin producto**. Es lo que
+  permite que la fila vacía inicial de `extra=1` (y las que el usuario
+  quitó desde la UI) no disparen los errores "Este campo es
+  obligatorio".
+
+### Por qué hace falta `LineItemFormSet`
+
+`PurchaseItemForm.quantity` tiene `default=1` y `cost` tiene
+`default=0`, así que la fila vacía inicial de `extra=1` llega al
+servidor con `quantity=''` y `cost=''`. Como esos valores difieren de
+los iniciales, Django considera la fila como **modificada** y no la
+omite: la validación falla con "Este campo es obligatorio" en
+`product`, `quantity` y `cost`.
+
+`_should_delete_form` es el único punto del ciclo de validación que
+se ejecuta **antes** de que los errores por campo importen (Django
+llama a `form.errors` → `full_clean()` → `cleaned_data`), así que
+marcar ahí la fila como borrada es la forma limpia de descartarla.
+Verificado: el formset valida, guarda solo las líneas con producto y
+el stock se aplica correctamente.
+
+### Cómo se quitan las líneas en la UI
+
+Las facturas **no se editan** (la edición está deshabilitada; hay que
+anular y crear una nueva), así que quitar una línea es una operación
+puramente de cliente: el botón **✕** (`data-lines-remove`) elimina la
+fila del DOM y el módulo `lines` de `static/js/app.js` renumera los
+inputs restantes para que sus índices sigan siendo contiguos
+(`items-0`, `items-1`, …), que es lo que Django exige en el
+formset. El campo `DELETE` **no** se renderiza en el formulario.
 
 Las vistas `purchase_invoice_form_view` y `sale_invoice_form_view`
 manejan `POST` con esta secuencia:

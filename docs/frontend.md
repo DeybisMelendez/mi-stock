@@ -122,7 +122,7 @@ reejecutar sin duplicar listeners) y expone `window.MiStock` con
 | **gallery** | `data-gallery`, `data-gallery-main`, `data-gallery-thumb`, `data-gallery-src` | Cambia la imagen principal al pulsar una miniatura. |
 | **dismiss** | `data-dismiss`, `data-dismiss-close` | Cierra los mensajes (toasts). |
 | **autosubmit** | `data-autosubmit` | Envía el formulario al cambiar un `<select>` (filtro por etiqueta). |
-| **lines** | `data-lines`, `data-lines-kind`, `data-lines-prefix`, `data-lines-body`, `data-lines-source`, `data-lines-add`, `data-lines-subtotal`, `data-lines-hint`, `data-lines-total` | Formset de líneas de factura: autofill de precio, subtotales por línea y total general. |
+| **lines** | `data-lines`, `data-lines-kind`, `data-lines-prefix`, `data-lines-body`, `data-lines-source`, `data-lines-add`, `data-lines-remove`, `data-lines-subtotal`, `data-lines-hint`, `data-lines-total`, `data-lines-empty` | Formset de líneas de factura: autofill de precio, subtotales por línea, total general y quitar líneas. |
 | **photos** | `data-photos`, `data-photos-prefix`, `data-photos-body`, `data-photos-source`, `data-photos-add` | Formset de fotos de producto: clona filas y actualiza `TOTAL_FORMS`. |
 
 ### Detalles del módulo `lines`
@@ -140,6 +140,25 @@ reejecutar sin duplicar listeners) y expone `window.MiStock` con
 - La fila nueva se clona del `<template data-lines-source>`; como el contenido
   de un `<template>` vive en `.content`, el clon se hace con el helper
   `templateRow()`.
+- **Quitar una línea** (`data-lines-remove`): el listener está
+  **delegado** en el `tbody` para que funcione también con las filas
+  clonadas. Al pulsar el botón **✕**:
+  1. Se elimina el `<tr>` del DOM.
+  2. Se **renumeran** los inputs de las filas restantes (`name` e
+     `id`) para que sus índices sigan contiguos (`items-0`,
+     `items-1`, …). Django exige índices contiguos en el formset: un
+     hueco invalidaría el `ManagementForm`.
+  3. Se ajusta `TOTAL_FORMS` al número de filas restantes.
+  4. Se reconstruye el snapshot y se recalculan subtotales y total.
+- Cuando no queda ninguna fila se muestra el aviso `data-lines-empty`
+  ("Agrega al menos un producto a la factura"), que se oculta en
+  cuanto se agrega una línea.
+
+> Las facturas no se editan (hay que anular y crear una nueva), así
+> que el campo `DELETE` **no** se renderiza: quitar la línea es una
+> operación de cliente. Las líneas sin producto se descartan en el
+> servidor con `LineItemFormSet` (ver
+> [`formularios.md`](formularios.md#por-qué-hace-falta-lineitemformset)).
 
 ### Reglas para el JS
 
@@ -376,11 +395,9 @@ Los 7 templates (`category_form.html`, `tag_form.html`,
 No tienen JS. Cada uno existe por separado para que pueda evolucionar
 independiente (campos, widgets, validación en cliente, etc.).
 
-Tras guardar, la vista `<m>_form_view` redirige a:
-
-- La **lista** del modelo si venía de una edición (`pk` presente).
-- Un **formulario vacío** si venía de una creación (`pk` ausente),
-  para permitir el flujo batch de "crear varios seguidos".
+Tras guardar, la vista `<m>_form_view` redirige **siempre a la lista**
+del modelo, tanto si venía de una creación como de una edición. La
+lista tiene el botón "Nuevo" para seguir creando.
 
 ### `product_form.html` — Producto + fotos
 
@@ -395,7 +412,7 @@ Tras guardar, `product_form_view` redirige a:
 
 - `product_detail` del producto recién guardado si venía de una
   edición (`pk` presente), para mostrar el resultado de los cambios.
-- `product_new` (formulario vacío) si venía de una creación.
+- `product_list` (el listado de productos) si venía de una creación.
 
 ### `invoice_form.html` — Factura + líneas
 
@@ -412,6 +429,12 @@ La más interactiva. Renderiza:
 - El módulo `lines` de `static/js/app.js` calcula subtotales por línea y
   total general en vivo, leyendo los bloques `json_script` con precios,
   costos y stocks de productos activos.
+- **Botón ✕ por línea** (`.lines-remove`, atributo `data-lines-remove`)
+  en la última columna, con `aria-label="Quitar esta línea"`. Quita la
+  fila al instante y renumera las restantes (ver
+  [Detalles del módulo `lines`](#detalles-del-módulo-lines)).
+- Aviso `data-lines-empty` (`.lines-empty`) que aparece cuando no
+  queda ninguna línea: "Agrega al menos un producto a la factura".
 
 **Precio editable por línea (solo ventas)**: la columna "Precio" de
 las ventas muestra el input `{{ f.price }}` seguido de un hint
@@ -428,6 +451,10 @@ negociaciones, etc.) — `Sale.save()` respeta lo que el form contenga
 
 > Si añades un campo nuevo al `Purchase`/`Sale`, **debes actualizar
 > también `invoice_form.html`** para que se muestre en la tabla.
+
+Tras guardar, `purchase_invoice_new_view` / `sale_invoice_new_view`
+redirigen al **listado** de facturas (`purchase_list` / `sale_list`),
+que tiene el botón "Nueva" para seguir creando.
 
 ## `product_detail.html` — Detalle de producto
 

@@ -52,7 +52,7 @@
                 <th>Precio</th>
               {% endif %}
               <th>Subtotal</th>
-              <th>Eliminar</th>
+              <th class="lines-col-remove" aria-label="Eliminar"></th>
             </tr>
           </thead>
           <tbody id="items-body" data-lines-body>
@@ -71,8 +71,12 @@
               <td data-label="Subtotal">
                 <strong class="lines-total" data-lines-subtotal>C$ 0.00</strong>
               </td>
-              <td data-label="Eliminar">
-                {{ f.DELETE }}{{ f.id.as_hidden }}{{ f.invoice.as_hidden }}
+              <td data-label="Eliminar" class="lines-col-remove">
+                <button type="button" class="lines-remove" data-lines-remove
+                        aria-label="Quitar esta línea" title="Quitar esta línea">
+                  <i class="material-icons material-icons--sm">close</i>
+                </button>
+                {{ f.id.as_hidden }}{{ f.invoice.as_hidden }}
               </td>
             </tr>
             {% endfor %}
@@ -84,6 +88,10 @@
             </tr>
           </tfoot>
         </table>
+        <p class="lines-empty hidden" data-lines-empty>
+          <i class="material-icons material-icons--sm icon--gap-sm">info</i>
+          Agrega al menos un producto a la factura.
+        </p>
         <button type="button" class="btn btn--ghost btn--sm mt-3" data-lines-add>
           <i class="material-icons material-icons--sm icon--gap-sm">add</i> Agregar línea
         </button>
@@ -115,8 +123,12 @@
       <td data-label="Subtotal">
         <strong class="lines-total" data-lines-subtotal>C$ 0.00</strong>
       </td>
-      <td data-label="Eliminar">
-        {{ formset.empty_form.DELETE }}{{ formset.empty_form.id.as_hidden }}{{ formset.empty_form.invoice.as_hidden }}
+      <td data-label="Eliminar" class="lines-col-remove">
+        <button type="button" class="lines-remove" data-lines-remove
+                aria-label="Quitar esta línea" title="Quitar esta línea">
+          <i class="material-icons material-icons--sm">close</i>
+        </button>
+        {{ formset.empty_form.id.as_hidden }}{{ formset.empty_form.invoice.as_hidden }}
       </td>
     </tr>
   </template>

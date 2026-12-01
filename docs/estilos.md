@@ -308,10 +308,11 @@ Reglas clave del bloque móvil (ver la sección 9 de `styles.css`):
 | Regla | Motivo |
 |---|---|
 | `td { display: flex; flex-wrap: wrap; }` | Permite que un segundo control (el hint de precio) baje a la línea siguiente en vez de desbordar. |
+| `td { width: 100%; }` | Sin esto la celda **colapsa** al contenido: el `tr` es un bloque al 100%, pero la `td` convertida en flex container se encoge y el botón ✕ se queda pegado a la etiqueta. |
 | `td > select, td > input { flex: 1 1 0; width: auto; min-width: 0; max-width: 62%; }` | `width: auto` + `flex-basis: 0` son necesarios: la regla global de inputs (`width: 100%`) vencía al `max-width` y el control se comía toda la fila. |
 | `td > .lines-hint { flex: 1 1 100%; text-align: right; }` | El hint de precio sugerido (solo en ventas) va **debajo** del input, no al lado. |
 | `td > .lines-total { flex: 0 0 auto; }` | El subtotal se mantiene a la derecha, con su ancho natural. |
-| `td > input[type="checkbox"] { flex: 0 0 auto; max-width: none; }` | El checkbox de "Eliminar" no debe estirarse a todo el ancho. |
+| `td.lines-col-remove > .lines-remove { flex: 0 0 auto; margin-left: auto; width: 40px; height: 40px; }` | El botón ✕ queda pegado al borde derecho de la tarjeta y con un tap target de 40px. |
 
 > **Por qué el formset de ventas necesitaba un ajuste extra**: la celda de
 > "Precio" (solo en ventas) contiene **dos** elementos — el input y el
@@ -319,6 +320,23 @@ Reglas clave del bloque móvil (ver la sección 9 de `styles.css`):
 > sin `flex-basis: 0` en los controles, el hint se salía de la tarjeta y
 > desalineaba la fila. La celda de "Costo" (compras) solo tiene un input, por
 > eso nunca se notó.
+
+### 5.13.1 Botón de quitar línea y aviso de factura vacía
+
+| Clase | Uso |
+|---|---|
+| `.lines-col-remove` | Columna de la última celda de `.lines-table` (botón ✕). En escritorio se estrecha al ancho del botón (`width: 1%`) y alinea a la derecha. |
+| `.lines-remove` | Botón de icono (Material Icons `close`) que quita la línea de la factura. 32×32px en escritorio, 40×40px en móvil. Transparente por defecto; al pasar el ratón toma fondo rojo suave (`--danger-soft`) y borde/texto `--danger`. |
+| `.lines-empty` | Aviso centrado que aparece cuando la factura se queda sin líneas ("Agrega al menos un producto a la factura"). Se muestra y oculta con la clase utilitaria `.hidden`. |
+
+```html
+<td data-label="Eliminar" class="lines-col-remove">
+  <button type="button" class="lines-remove" data-lines-remove
+          aria-label="Quitar esta línea" title="Quitar esta línea">
+    <i class="material-icons material-icons--sm">close</i>
+  </button>
+</td>
+```
 
 ### 5.14 Otros
 

@@ -2,6 +2,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.forms import inlineformset_factory
+from django.forms.models import BaseInlineFormSet
+from django.forms.formsets import DELETION_FIELD_NAME
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from .models import (
@@ -243,7 +245,7 @@ def category_form_view(request, pk=None):
         if form.is_valid():
             form.save()
             messages.success(request, "Se ha guardado correctamente.")
-            return redirect("category_list") if pk else redirect("category_new")
+            return redirect("category_list")
     else:
         form = CategoryForm(instance=obj)
     return render(request, "category_form.html", {"title": title, "form": form})
@@ -275,7 +277,7 @@ def tag_form_view(request, pk=None):
         if form.is_valid():
             form.save()
             messages.success(request, "Se ha guardado correctamente.")
-            return redirect("tag_list") if pk else redirect("tag_new")
+            return redirect("tag_list")
     else:
         form = TagForm(instance=obj)
     return render(request, "tag_form.html", {"title": title, "form": form})
@@ -307,7 +309,7 @@ def expensecategory_form_view(request, pk=None):
         if form.is_valid():
             form.save()
             messages.success(request, "Se ha guardado correctamente.")
-            return redirect("expensecategory_list") if pk else redirect("expensecategory_new")
+            return redirect("expensecategory_list")
     else:
         form = ExpenseCategoryForm(instance=obj)
     return render(request, "expensecategory_form.html", {"title": title, "form": form})
@@ -339,7 +341,7 @@ def otherincomecategory_form_view(request, pk=None):
         if form.is_valid():
             form.save()
             messages.success(request, "Se ha guardado correctamente.")
-            return redirect("otherincomecategory_list") if pk else redirect("otherincomecategory_new")
+            return redirect("otherincomecategory_list")
     else:
         form = OtherIncomeCategoryForm(instance=obj)
     return render(request, "otherincomecategory_form.html", {"title": title, "form": form})
@@ -378,7 +380,7 @@ def customer_form_view(request, pk=None):
         if form.is_valid():
             form.save()
             messages.success(request, "Se ha guardado correctamente.")
-            return redirect("customer_list") if pk else redirect("customer_new")
+            return redirect("customer_list")
     else:
         form = CustomerForm(instance=obj)
     return render(request, "customer_form.html", {"title": title, "form": form})
@@ -419,7 +421,7 @@ def expense_form_view(request, pk=None):
         if form.is_valid():
             form.save()
             messages.success(request, "Se ha guardado correctamente.")
-            return redirect("expense_list") if pk else redirect("expense_new")
+            return redirect("expense_list")
     else:
         form = ExpenseForm(instance=obj)
     return render(request, "expense_form.html", {"title": title, "form": form})
@@ -460,7 +462,7 @@ def otherincome_form_view(request, pk=None):
         if form.is_valid():
             form.save()
             messages.success(request, "Se ha guardado correctamente.")
-            return redirect("otherincome_list") if pk else redirect("otherincome_new")
+            return redirect("otherincome_list")
     else:
         form = OtherIncomeForm(instance=obj)
     return render(request, "otherincome_form.html", {"title": title, "form": form})
@@ -481,7 +483,7 @@ def product_form_view(request, pk=None):
             formset.instance = product
             formset.save()
             messages.success(request, "Se ha guardado correctamente.")
-            return redirect("product_detail", pk=product.id) if pk else redirect("product_new")
+            return redirect("product_detail", pk=product.id) if pk else redirect("product_list")
     else:
         form = ProductForm(instance=product)
         formset = ProductImageFormSet(instance=product)
@@ -548,13 +550,36 @@ def product_toggle_active(request, pk):
 
 
 # ===== Vistas de facturas (compra/venta con múltiples líneas) =====
+class LineItemFormSet(BaseInlineFormSet):
+    """Formset base de las líneas de factura.
+
+    Las líneas sin producto se ignoran: la fila vacía inicial de
+    `extra=1` y las que el usuario quitó desde la UI se marcan como
+    borradas para que Django no las valide ni las guarde.
+
+    Sin esto, la fila en blanco dispara los errores "Este campo es
+    obligatorio" (product, quantity, cost) porque `quantity` y `cost`
+    tienen valor inicial (1 y 0) y el formulario vacío difiere de él.
+    """
+
+    def _should_delete_form(self, form):
+        # `super()` lee `cleaned_data`, que Django ya vació al guardar
+        # las filas existentes: hay que tolerar su ausencia.
+        data = getattr(form, "cleaned_data", None)
+        if data is not None and data.get(DELETION_FIELD_NAME, False):
+            return True
+        # El producto se lee del POST crudo: está disponible tanto en
+        # la validación como en el guardado.
+        return not (self.data.get(form.add_prefix("product")) or "")
+
+
 PurchaseItemFormSet = inlineformset_factory(
     PurchaseInvoice, Purchase, PurchaseItemForm,
-    extra=1, can_delete=True,
+    formset=LineItemFormSet, extra=1, can_delete=True,
 )
 SaleItemFormSet = inlineformset_factory(
     SaleInvoice, Sale, SaleItemForm,
-    extra=1, can_delete=True,
+    formset=LineItemFormSet, extra=1, can_delete=True,
 )
 
 
@@ -589,7 +614,7 @@ def purchase_invoice_new_view(request):
             formset.instance = invoice
             formset.save()
             messages.success(request, "Se ha guardado correctamente.")
-            return redirect("purchase_invoice_new")
+            return redirect("purchase_list")
     else:
         form = PurchaseInvoiceForm()
         formset = PurchaseItemFormSet()
@@ -625,7 +650,7 @@ def sale_invoice_new_view(request):
             formset.instance = invoice
             formset.save()
             messages.success(request, "Se ha guardado correctamente.")
-            return redirect("sale_invoice_new")
+            return redirect("sale_list")
     else:
         form = SaleInvoiceForm()
         formset = SaleItemFormSet()

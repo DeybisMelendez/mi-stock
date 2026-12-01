@@ -141,10 +141,9 @@ siguen el mismo patrón (ver "Convención de nombres"):
   `{"edit": ...}`. Renderiza su template `<m>_list.html`, que coloca el
   botón "Nuevo" y delega la tabla al parcial `grid_table.html`.
 - **Formulario** (`<m>_form_view`, `pk=None`): un `ModelForm` del
-  modelo. Tras POST válido muestra `messages.success` y redirige:
-  - Si **editaba** (`pk` presente): a la lista del modelo.
-  - Si **creaba** (`pk` ausente): al formulario vacío (flujo batch de
-    "crear varios seguidos").
+  modelo. Tras POST válido muestra `messages.success` y redirige
+  **siempre a la lista del modelo** (`<m>_list`), tanto al crear como
+  al editar. La lista tiene el botón "Nuevo" para seguir creando.
 
 Particularidades por modelo:
 
@@ -238,8 +237,8 @@ Vista dedicada para `Product`. Combina `ProductForm` con
    - Si **editaba** (`pk` presente): a `product_detail` del producto
      recién guardado, para mostrar el resultado de los cambios (fotos,
      stock, precio, margen...).
-   - Si **creaba** (`pk` ausente): a `product_new` (formulario vacío),
-     igual que antes.
+   - Si **creaba** (`pk` ausente): a `product_list` (el listado de
+     productos).
 
 ### `product_detail_view(request, pk)`
 
@@ -285,27 +284,48 @@ Vistas dedicadas para **crear** facturas. Combinan `*InvoiceForm`
 con el formset inline correspondiente:
 
 ```python
+class LineItemFormSet(BaseInlineFormSet):
+    """Formset base de las líneas de factura."""
+
+    def _should_delete_form(self, form):
+        if super()._should_delete_form(form):
+            return True
+        data = getattr(form, "cleaned_data", None) or {}
+        return not data.get("product")
+
+
 PurchaseItemFormSet = inlineformset_factory(
     PurchaseInvoice, Purchase, PurchaseItemForm,
-    extra=1, can_delete=True,
+    formset=LineItemFormSet, extra=1, can_delete=True,
 )
 SaleItemFormSet = inlineformset_factory(
     SaleInvoice, Sale, SaleItemForm,
-    extra=1, can_delete=True,
+    formset=LineItemFormSet, extra=1, can_delete=True,
 )
 ```
 
 > Estos formsets están definidos en `views.py`, **no** en `forms.py`.
+>
+> `LineItemFormSet` descarta las líneas **sin producto** (la fila vacía
+> inicial de `extra=1` y las que el usuario quitó en la UI), de modo
+> que no disparan los errores "Este campo es obligatorio". Ver
+> [`formularios.md`](formularios.md#por-qué-hace-falta-lineitemformset).
 
 En POST, tras validar form y formset, `form.save()` y luego
-`formset.instance = invoice; formset.save()`. Redirige al
-formulario vacío (`purchase_invoice_new` / `sale_invoice_new`)
-para permitir el flujo batch de "crear varios seguidos".
+`formset.instance = invoice; formset.save()`. Redirige al **listado**
+de facturas (`purchase_list` / `sale_list`), que tiene el botón
+"Nueva" para seguir creando.
 
 Además, pasan al template `invoice_form.html` los precios, costos y
 stocks de productos activos (como diccionarios, serializados en el
 template con `json_script`), que el módulo `lines` de
 `static/js/app.js` usa para subtotales en vivo y hints.
+
+> **Quitar una línea**: el botón **✕** (`data-lines-remove`) elimina la
+> fila del DOM y el módulo `lines` renumera los inputs restantes
+> (`items-0`, `items-1`, …) para que los índices sigan contiguos, como
+> exige Django. El campo `DELETE` no se renderiza. Ver
+> [`frontend.md`](frontend.md#detalles-del-módulo-lines).
 
 ### `void_purchase_invoice` / `void_sale_invoice`
 

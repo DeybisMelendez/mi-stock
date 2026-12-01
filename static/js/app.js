@@ -11,7 +11,7 @@
  *   - gallery       Galería de imágenes de producto
  *   - dismiss       Cierre de mensajes (toasts)
  *   - autosubmit    Auto-envío de formularios (filtros)
- *   - lines         Formset de líneas de factura (subtotales)
+ *   - lines         Formset de líneas de factura (subtotales, quitar filas)
  *   - photos        Formset de fotos de producto
  * ============================================================ */
 (function () {
@@ -260,9 +260,11 @@
      *   data-lines            contenedor del formset
      *   data-lines-kind       "purchase" | "sale"
      *   data-lines-add        botón "+ Agregar línea"
+     *   data-lines-remove     botón "✕" para quitar una fila
      *   data-lines-source     template de la fila vacía
      *   data-lines-body       tbody donde se clonan las filas
      *   data-lines-total      celda del total general
+     *   data-lines-empty      mensaje cuando no quedan filas
      * Los precios/costos/stocks se leen de bloques <script type="application/json">
      * con id "ms-prices", "ms-costs" y "ms-stocks" (generados con json_script).
      */
@@ -287,6 +289,7 @@
             var totalForms = prefix
                 ? document.getElementById("id_" + prefix + "-TOTAL_FORMS")
                 : null;
+            var emptyOut = root.querySelector("[data-lines-empty]") || document.querySelector("[data-lines-empty]");
             var rows = {};
 
             function rowKey(row) {
@@ -396,6 +399,57 @@
                 snapshot(clone);
                 autofillPrice(clone);
                 refreshRow(clone);
+                updateEmptyState();
+            }
+
+            /* Renumera las filas para que sus índices sean contiguos
+             * (0, 1, 2, ...). Django exige índices contiguos en el
+             * formset: si queda un hueco, el ManagementForm es inválido
+             * y la factura no se guarda. */
+            function reindex() {
+                var list = all("tr.item-row", body);
+                // El prefijo se escapa: puede contener caracteres con
+                // significado en una expresión regular.
+                var safePrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                var reName = new RegExp("^" + safePrefix + "-(\\d+)-");
+                var reId = new RegExp("^id_" + safePrefix + "-(\\d+)-");
+                list.forEach(function (row, index) {
+                    all("input, select, textarea", row).forEach(function (field) {
+                        if (!field.name) return;
+                        field.name = field.name.replace(reName, prefix + "-" + index + "-");
+                        if (field.id) {
+                            field.id = field.id.replace(reId, "id_" + prefix + "-" + index + "-");
+                        }
+                    });
+                    row.dataset.idx = index;
+                });
+                if (totalForms) totalForms.value = list.length;
+            }
+
+            /* Quita una fila del formulario y recalcula el total.
+             * No hay confirmación: la factura es nueva, la acción es
+             * reversible con "Agregar línea". */
+            function removeRow(row) {
+                if (!row || !body) return;
+                var key = rowKey(row);
+                if (key) delete rows[key];
+                row.parentNode.removeChild(row);
+                reindex();
+                // Se reconstruye el snapshot: las claves cambiaron al
+                // renumerar y el subtotal de cada fila debe recalcularse.
+                rows = {};
+                all("tr.item-row", body).forEach(function (r) {
+                    snapshot(r);
+                    refreshRow(r);
+                });
+                updateEmptyState();
+                updateTotal();
+            }
+
+            function updateEmptyState() {
+                if (!emptyOut) return;
+                var hasRows = all("tr.item-row", body).length > 0;
+                emptyOut.classList.toggle("hidden", hasRows);
             }
 
             // Inicialización de las filas existentes.
@@ -411,6 +465,17 @@
             });
 
             on(addBtn, "click", addRow);
+
+            // Botón de quitar línea. Delegado en el tbody para que
+            // funcione también con las filas clonadas.
+            on(body, "click", function (event) {
+                var btn = event.target.closest("[data-lines-remove]");
+                if (!btn) return;
+                var row = btn.closest("tr.item-row");
+                if (row) removeRow(row);
+            });
+
+            updateEmptyState();
             updateTotal();
         });
     }

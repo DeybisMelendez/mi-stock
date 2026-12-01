@@ -1535,6 +1535,53 @@ mark {
     margin-top: 2px;
 }
 
+/* Columna y botón para quitar una línea de la factura. */
+.lines-col-remove {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+}
+
+.lines-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.lines-remove:hover {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.lines-remove:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Aviso que aparece cuando no queda ninguna línea en la factura. */
+.lines-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--sp-5) var(--sp-4);
+    margin-top: var(--sp-3);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
 /* --- 6.19 Formset de fotos (producto) -------------------- */
 .photo-list {
     display: flex;
@@ -2125,6 +2172,9 @@ input[type="radio"] {
         gap: var(--sp-2) var(--sp-3);
         padding: 0.45rem 0;
         border-bottom: 0;
+        /* Sin esto la celda se encoge al contenido (el `tr` es un bloque
+           al 100%, pero la `td` como flex container colapsa). */
+        width: 100%;
     }
 
     .lines-table tbody td::before {
@@ -2159,18 +2209,24 @@ input[type="radio"] {
         text-align: right;
     }
 
-    /* Celdas que no llevan control (subtotal) o que solo llevan un
-       checkbox: la etiqueta y el valor se reparten la fila. */
+    /* Celdas que no llevan control (subtotal): la etiqueta y el valor
+       se reparten la fila. */
     .lines-table tbody td > .lines-total {
         flex: 0 0 auto;
         text-align: right;
     }
 
-    .lines-table tbody td > input[type="checkbox"] {
+    /* La celda de eliminar: la etiqueta a la izquierda y el botón pegado
+       al borde derecho de la tarjeta. */
+    .lines-table tbody td.lines-col-remove {
+        justify-content: space-between;
+    }
+
+    .lines-table tbody td.lines-col-remove > .lines-remove {
         flex: 0 0 auto;
-        max-width: none;
-        min-height: 24px;
-        min-width: 24px;
+        margin-left: auto;
+        width: 40px;
+        height: 40px;
     }
 
     .lines-table tfoot {

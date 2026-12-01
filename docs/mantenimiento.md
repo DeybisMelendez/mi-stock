@@ -129,13 +129,20 @@ Para añadir el filtro `?tag=<id>` en una lista dedicada
 
 El patrón actual en todas las vistas con form es:
 
-- `pk` ausente (creación) → redirige al formulario vacío (flujo batch).
-- `pk` presente (edición) → redirige a la vista de detalle si existe,
-  o a la lista del modelo en caso contrario.
+- `pk` ausente (creación) → redirige al **listado** del modelo.
+- `pk` presente (edición) → redirige a la vista de detalle si existe
+  (`product_form_view` → `product_detail`), o a la lista del modelo en
+  caso contrario.
+
+> **Cambio (2026-12)**: antes, la creación redirigía al formulario
+> vacío para permitir un "flujo batch" de crear varios seguidos. Ahora
+> **todas** las creations redirigen al listado, que tiene el botón
+> "Nuevo" para seguir creando. El flujo batch se sigue permitiendo
+> manualmente (volver al formulario desde el listado).
 
 Si modificas este comportamiento en cualquier vista (`<m>_form_view`,
-`product_form_view`, `purchase_invoice_form_view`,
-`sale_invoice_form_view`), actualiza:
+`product_form_view`, `purchase_invoice_new_view`,
+`sale_invoice_new_view`), actualiza:
 
 1. [`docs/vistas-y-urls.md`](vistas-y-urls.md) — sección de la vista
    afectada, indicando el destino del redirect para cada caso.
