@@ -1,19 +1,35 @@
 {% extends "layout.html" %}
+{% block title %}Iniciar sesión{% endblock %}
 {% block content %}
-<main class="container">
-  <article>
-    <h1>Iniciar sesión</h1>
+<div class="container container--narrow">
+  <div class="card card--form">
+    <div class="flex-between gap-2 mb-4">
+      <h1 class="login-title">Iniciar sesión</h1>
+      <span class="topbar__mark"><i class="material-icons material-icons--sm">inventory_2</i></span>
+    </div>
+
     {% if form.errors %}
-      <p class="error">Tu nombre de usuario y contraseña no coinciden. Por favor intenta de nuevo.</p>
+    <div class="alert alert--danger">
+      <i class="material-icons alert__icon">error</i>
+      <div>
+        <strong>No se pudo iniciar sesión.</strong>
+        <p>Tu nombre de usuario y contraseña no coinciden. Por favor intenta de nuevo.</p>
+      </div>
+    </div>
     {% endif %}
+
     <form method="post">
       {% csrf_token %}
-      {{ form.as_div }}
+      {% for field in form %}
+        {% include "includes/field.html" with field=field only %}
+      {% endfor %}
       {% if next %}
         <input type="hidden" name="next" value="{{ next }}">
       {% endif %}
-      <button type="submit">Iniciar sesión</button>
+      <div class="form-actions">
+        <button type="submit" class="btn btn--primary btn--block">Iniciar sesión</button>
+      </div>
     </form>
-  </article>
-</main>
+  </div>
+</div>
 {% endblock %}

@@ -1,209 +1,205 @@
 {% extends "layout.html" %}
 {% load getattribute %}
+{% block title %}{{ product.name }}{% endblock %}
 {% block content %}
-<main class="container">
-  <article>
-    <header class="d-flex flex-wrap flex-between gap-3">
-      <h1 class="m-0">{{ product.name }}</h1>
-      {% if product.active %}
-        <span class="badge badge--ok" title="Producto disponible para la venta">
-          <i class="material-icons">check_circle</i> Activo
-        </span>
-      {% else %}
-        <span class="badge badge--muted" title="Producto desactivado: no aparece en ventas ni compras nuevas">
-          <i class="material-icons">pause_circle</i> Inactivo
-        </span>
-      {% endif %}
-    </header>
+<div class="container">
+  <header class="page-header">
+    <div>
+      <h1>{{ product.name }}</h1>
+    </div>
+    {% if product.active %}
+      <span class="badge badge--ok" title="Producto disponible para la venta">
+        <i class="material-icons material-icons--sm">check_circle</i> Activo
+      </span>
+    {% else %}
+      <span class="badge badge--muted" title="Producto desactivado: no aparece en ventas ni compras nuevas">
+        <i class="material-icons material-icons--sm">pause_circle</i> Inactivo
+      </span>
+    {% endif %}
+  </header>
 
-    <div class="product-detail-layout">
-      <aside class="product-detail__media" x-data="{ active: '{{ product.images.first.image.url|default:"" }}' }">
-        {% if product.images.all %}
-          <div class="product-detail__hero">
-            <img
-              :src="active || '{{ product.images.first.image.url }}'"
-              :alt="'Foto de {{ product.name|escapejs }}'">
+  <div class="product-detail-layout">
+    <aside class="product-detail__media" data-gallery>
+      {% if product.images.all %}
+        <div class="product-detail__hero">
+          <img data-gallery-main
+               src="{{ product.images.first.image.url }}"
+               alt="Foto de {{ product.name }}">
+        </div>
+
+        {% if product.images.count > 1 %}
+        <div class="thumb-grid">
+          {% for image in product.images.all %}
+            <button type="button" class="thumb-btn{% if forloop.first %} is-active{% endif %}"
+                    data-gallery-thumb
+                    data-gallery-src="{{ image.image.url }}"
+                    aria-label="Ver foto {{ forloop.counter }}">
+              <img class="thumb-md" src="{{ image.image.url }}" alt="Miniatura {{ forloop.counter }}">
+            </button>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <details class="card">
+          <summary class="card__title summary-toggle">Archivos ({{ product.images.count }})</summary>
+          <div class="table-wrap mt-3">
+            <table class="table table--striped">
+              <thead>
+                <tr><th>Archivo</th><th>Subida</th><th></th></tr>
+              </thead>
+              <tbody>
+                {% for image in product.images.all %}
+                  <tr>
+                    <td><code>{{ image.image.name }}</code></td>
+                    <td class="text-nowrap">{{ image.created_at|date:"d/m/Y H:i" }}</td>
+                    <td class="text-end">
+                      <a href="{{ image.image.url }}" download="{{ image.image.name }}"
+                         class="icon-btn" aria-label="Descargar {{ image.image.name }}" title="Descargar">
+                        <i class="material-icons material-icons--sm">download</i>
+                      </a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
           </div>
+        </details>
+      {% else %}
+        <div class="product-detail__hero product-detail__hero--empty">
+          <i class="material-icons icon--lg">image_not_supported</i>
+          <p class="text-muted"><em>Sin fotos.</em></p>
+        </div>
+      {% endif %}
+    </aside>
 
-          {% if product.images.count > 1 %}
-          <div class="thumb-grid">
-            {% for image in product.images.all %}
-              <button
-                type="button"
-                class="thumb-btn"
-                @click="active = '{{ image.image.url|escapejs }}'">
-                <img
-                  class="thumb-md"
-                  src="{{ image.image.url }}"
-                  alt="Miniatura"
-                  :class="{ 'thumb-md--active': active === '{{ image.image.url|escapejs }}' }">
-              </button>
-            {% endfor %}
+    <div class="product-detail__info">
+      <section class="card">
+        <h2 class="card__title mb-3">Información general</h2>
+        <dl class="info-list">
+          <div>
+            <dt>Categoría</dt>
+            <dd>{{ product.category }}</dd>
+          </div>
+          <div>
+            <dt>Descripción</dt>
+            <dd>
+              {% if product.description %}
+                <div class="product-description">
+                  {{ product.description|markdown_safe }}
+                </div>
+              {% else %}
+                <span class="text-muted"><em>Sin descripción.</em></span>
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title mb-3">Inventario</h2>
+        <dl class="info-list">
+          <div>
+            <dt>Stock actual</dt>
+            <dd><strong>{{ product.stock }}</strong> unidades</dd>
+          </div>
+          <div>
+            <dt>Costo promedio</dt>
+            <dd>C$ {{ product.average_cost }}</dd>
+          </div>
+          <div>
+            <dt>Valor en inventario</dt>
+            <dd><strong>C$ {{ inventory_value }}</strong></dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title mb-3">Precio y margen</h2>
+        <dl class="info-list">
+          <div>
+            <dt>Precio de venta</dt>
+            <dd>C$ {{ product.price }}</dd>
+          </div>
+          {% if product.price %}
+          <div>
+            <dt>Ganancia por unidad</dt>
+            <dd>
+              <span class="{% if unit_margin < 0 %}text-error{% else %}text-success{% endif %}">
+                C$ {{ unit_margin }}
+              </span>
+              <small class="text-muted">({{ margin_pct|floatformat:1 }}%)</small>
+            </dd>
+          </div>
+          {% if unit_margin < 0 %}
+          <div>
+            <dt></dt>
+            <dd>
+              <span class="badge badge--warn">
+                <i class="material-icons material-icons--sm">warning</i> Precio por debajo del costo
+              </span>
+            </dd>
           </div>
           {% endif %}
-
-          <details>
-            <summary><small>Archivos ({{ product.images.count }})</small></summary>
-            <div class="table-wrap">
-              <table class="table-stripped">
-                <thead>
-                  <tr><th>Archivo</th><th>Subida</th><th></th></tr>
-                </thead>
-                <tbody>
-                  {% for image in product.images.all %}
-                    <tr>
-                      <td><code>{{ image.image.name }}</code></td>
-                      <td>{{ image.created_at|date:"d/m/Y H:i" }}</td>
-                      <td class="text-end">
-                        <a href="{{ image.image.url }}" download="{{ image.image.name }}" role="button" class="secondary">
-                          <i class="material-icons">download</i>
-                        </a>
-                      </td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        {% else %}
-          <div class="product-detail__hero product-detail__hero--empty">
-            <i class="material-icons icon--lg">image_not_supported</i>
-            <p class="muted"><em>Sin fotos.</em></p>
+          {% else %}
+          <div>
+            <dt></dt>
+            <dd class="text-muted"><em>Sin precio de venta definido.</em></dd>
           </div>
-        {% endif %}
-      </aside>
+          {% endif %}
+        </dl>
+      </section>
 
-      <div class="product-detail__info">
-        <section class="info-card">
-          <h4 class="info-card__title">Información general</h4>
+      <section class="card">
+        <h2 class="card__title mb-3">Historial</h2>
+        <div class="info-grid-2">
           <dl class="info-list">
+            <dt class="info-list__subhead">Ventas</dt>
             <div>
-              <dt>Categoría</dt>
-              <dd>{{ product.category }}</dd>
+              <dt>Unidades vendidas</dt>
+              <dd>{{ total_sold }}</dd>
             </div>
             <div>
-              <dt>Descripción</dt>
+              <dt>Ingresos generados</dt>
+              <dd>C$ {{ total_revenue }}</dd>
+            </div>
+            <div>
+              <dt>Última venta</dt>
               <dd>
-                {% if product.description %}
-                  <div class="product-description">
-                    {{ product.description|markdown_safe }}
-                  </div>
-                {% else %}
-                  <span class="muted"><em>Sin descripción.</em></span>
-                {% endif %}
+                {% if last_sale %}{{ last_sale|date:"d/m/Y" }}
+                {% else %}<span class="text-muted">—</span>{% endif %}
               </dd>
             </div>
           </dl>
-        </section>
-
-        <section class="info-card">
-          <h4 class="info-card__title">Inventario</h4>
           <dl class="info-list">
+            <dt class="info-list__subhead">Compras</dt>
             <div>
-              <dt>Stock actual</dt>
+              <dt>Unidades compradas</dt>
+              <dd>{{ total_bought }}</dd>
+            </div>
+            <div>
+              <dt>Inversión total</dt>
+              <dd>C$ {{ total_spent }}</dd>
+            </div>
+            <div>
+              <dt>Última compra</dt>
               <dd>
-                <strong>{{ product.stock }}</strong> unidades
+                {% if last_purchase %}{{ last_purchase|date:"d/m/Y" }}
+                {% else %}<span class="text-muted">—</span>{% endif %}
               </dd>
-            </div>
-            <div>
-              <dt>Costo promedio</dt>
-              <dd>C$ {{ product.average_cost }}</dd>
-            </div>
-            <div>
-              <dt>Valor en inventario</dt>
-              <dd><strong>C$ {{ inventory_value }}</strong></dd>
             </div>
           </dl>
-        </section>
-
-        <section class="info-card">
-          <h4 class="info-card__title">Precio y margen</h4>
-          <dl class="info-list">
-            <div>
-              <dt>Precio de venta</dt>
-              <dd>C$ {{ product.price }}</dd>
-            </div>
-            {% if product.price %}
-            <div>
-              <dt>Ganancia por unidad</dt>
-              <dd>
-                <span class="{% if unit_margin < 0 %}text-error{% else %}text-success{% endif %}">
-                  C$ {{ unit_margin }}
-                </span>
-                <small class="muted">({{ margin_pct|floatformat:1 }}%)</small>
-              </dd>
-            </div>
-            {% if unit_margin < 0 %}
-            <div>
-              <dt></dt>
-              <dd>
-                <span class="badge badge--warn">
-                  <i class="material-icons">warning</i> Precio por debajo del costo
-                </span>
-              </dd>
-            </div>
-            {% endif %}
-            {% else %}
-            <div>
-              <dt></dt>
-              <dd class="muted"><em>Sin precio de venta definido.</em></dd>
-            </div>
-            {% endif %}
-          </dl>
-        </section>
-
-        <section class="info-card">
-          <h4 class="info-card__title">Historial</h4>
-          <div class="info-grid-2">
-            <dl class="info-list">
-              <dt class="info-list__subhead">Ventas</dt>
-              <div>
-                <dt>Unidades vendidas</dt>
-                <dd>{{ total_sold }}</dd>
-              </div>
-              <div>
-                <dt>Ingresos generados</dt>
-                <dd>C$ {{ total_revenue }}</dd>
-              </div>
-              <div>
-                <dt>Última venta</dt>
-                <dd>
-                  {% if last_sale %}{{ last_sale|date:"d/m/Y" }}
-                  {% else %}<span class="muted">—</span>{% endif %}
-                </dd>
-              </div>
-            </dl>
-            <dl class="info-list">
-              <dt class="info-list__subhead">Compras</dt>
-              <div>
-                <dt>Unidades compradas</dt>
-                <dd>{{ total_bought }}</dd>
-              </div>
-              <div>
-                <dt>Inversión total</dt>
-                <dd>C$ {{ total_spent }}</dd>
-              </div>
-              <div>
-                <dt>Última compra</dt>
-                <dd>
-                  {% if last_purchase %}{{ last_purchase|date:"d/m/Y" }}
-                  {% else %}<span class="muted">—</span>{% endif %}
-                </dd>
-              </div>
-            </dl>
-          </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </div>
+  </div>
 
-    <footer class="d-flex flex-wrap gap-2 mt-4">
-      <a href="{{ list_url }}" role="button" class="secondary">
-        <i class="material-icons">arrow_back</i> Volver
-      </a>
-      <a href="{{ edit_url }}" role="button">
-        <i class="material-icons">edit</i> Editar
-      </a>
-    </footer>
-  </article>
-</main>
+  <footer class="d-flex flex-wrap gap-2 mt-4">
+    <a href="{{ list_url }}" class="btn btn--ghost">
+      <i class="material-icons material-icons--sm icon--gap-sm">arrow_back</i> Volver
+    </a>
+    <a href="{{ edit_url }}" class="btn btn--primary">
+      <i class="material-icons material-icons--sm icon--gap-sm">edit</i> Editar
+    </a>
+  </footer>
+</div>
 {% endblock %}

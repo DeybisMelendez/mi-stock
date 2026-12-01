@@ -136,7 +136,7 @@ super().save(*args, **kwargs)
   `self.cost`. Es histórico: no se recalcula al cambiar
   `Product.average_cost` después.
 - `self.price` ya trae el valor que el usuario escribió en el form
-  (por defecto `Product.price`, sugerido por AlpineJS al cambiar el
+  (por defecto `Product.price`, sugerido por el JS al cambiar el
   selector de producto, pero **editable**). El modelo lo respeta
   tal cual.
 

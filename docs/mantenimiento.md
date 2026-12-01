@@ -195,7 +195,28 @@ Si modificas este comportamiento en cualquier vista (`<m>_form_view`,
 2. Si la clase se usa en un template, [`docs/frontend.md`](frontend.md)
    solo si cambia el patrón de uso.
 
-### Cambio en template / JS inline
+### Cambio en el tema / los estilos globales
+
+> El tema es **únicamente oscuro** y el CSS es propio (no Pico CSS).
+> Si cambias tokens o el layout base:
+
+1. [`docs/estilos.md`](estilos.md) — actualiza los tokens y el catálogo
+   de clases.
+2. [`docs/frontend.md`](frontend.md) — si cambian componentes o módulos JS.
+3. [`docs/arquitectura.md`](arquitectura.md) — si cambia el stack frontend.
+4. Verifica en el navegador a **375px**, **768px** y **1280px** de ancho.
+5. Comprueba que no aparezcan errores en la consola del navegador.
+
+### Cambio en el JavaScript (`static/js/app.js`)
+
+1. [`docs/frontend.md`](frontend.md) — documenta el módulo nuevo en la
+   tabla de módulos y sus atributos `data-*`.
+2. Si el módulo necesita markup nuevo, actualiza el parcial o template
+   correspondiente.
+3. Recuerda: los módulos deben ser **idempotentes** (flag `dataset.xReady`).
+4. No introduzcas frameworks (AlpineJS ya no está en el proyecto).
+
+### Cambio en un template / JS inline
 
 1. [`docs/frontend.md`](frontend.md) — actualizar la sección del
    template afectado.

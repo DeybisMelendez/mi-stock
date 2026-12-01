@@ -22,7 +22,7 @@ debe reflejarse aquí (ver `docs/mantenimiento.md`).
 | [`importar-exportar.md`](importar-exportar.md) | Formato JSON de respaldo y restauración |
 | [`autenticacion.md`](autenticacion.md) | Login, `@login_required`, redirecciones |
 | [`api.md`](api.md) | API pública de productos (solo lectura): endpoints, formato, CORS |
-| [`frontend.md`](frontend.md) | Templates, Pico+AlpineJS+Chart.js+Grid.js, convenciones |
+| [`frontend.md`](frontend.md) | Templates, CSS+JS propios, Chart.js+Grid.js, convenciones |
 | [`estilos.md`](estilos.md) | Guía de CSS (BEM-light, tokens propios, anti-patrones) |
 | [`mantenimiento.md`](mantenimiento.md) | Checklist: qué doc actualizar ante cada tipo de cambio |
 
@@ -43,6 +43,7 @@ debe reflejarse aquí (ver `docs/mantenimiento.md`).
 │   └── migrations/       # Migraciones
 ├── templates/            # Plantillas a nivel de proyecto (no per-app)
 ├── static/css/styles.css # Hoja de estilos de la app
+├── run.sh                # Script para levantar el servidor de desarrollo
 ├── docs/                 # Esta documentación
 ├── AGENTS.md             # Convenciones operativas para agentes
 └── README.md             # Descripción general del proyecto
@@ -75,6 +76,11 @@ source .env/bin/activate
 pip install -r requirements.txt
 
 # Servidor de desarrollo
+./run.sh                                # activates .env/ venv and checks .secret
+./run.sh 9000                           # custom port
+./run.sh 0.0.0.0 8000                   # reachable from the LAN
+
+# O manualmente, con el entorno ya activo
 python manage.py runserver
 
 # Migraciones

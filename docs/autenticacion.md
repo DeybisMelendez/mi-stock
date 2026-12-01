@@ -95,14 +95,17 @@ python manage.py createsuperuser
 
 Tras login/logout, Django puede mostrar mensajes
 (`django.contrib.messages`). El template
-`templates/includes/messages.html` los renderiza con un `<article>`
-descartable via AlpineJS:
+`templates/includes/messages.html` los renderiza como toasts
+descartables. El tono se deriva de `message.tags` y el cierre lo
+gestiona el módulo `dismiss` de `static/js/app.js`:
 
 ```html
-<article x-data="{show : true}" x-show="show">
-    {{ message }}
-    <button class="delete" ... @click="show=false">
-        <i class="material-icons">delete</i>
+<article class="toast toast--success" data-dismiss>
+    <i class="material-icons material-icons--sm">check_circle</i>
+    <div class="toast__text">{{ message }}</div>
+    <button type="button" class="toast__close" data-dismiss-close
+            aria-label="Cerrar mensaje">
+        <i class="material-icons material-icons--sm">close</i>
     </button>
 </article>
 ```

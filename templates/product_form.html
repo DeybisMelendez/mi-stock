@@ -1,64 +1,78 @@
 {% extends "layout.html" %}
+{% block title %}{{ title }}{% endblock %}
 {% block content %}
-<main class="container">
-  <h1>{{ title }}</h1>
-  <form method="post" enctype="multipart/form-data">
-    {% csrf_token %}
-    {{ form.as_div }}
-
-    <h2>Fotos</h2>
-    <div class="table-wrap">
-    <table id="items-table">
-      <thead>
-        <tr>
-          <th>Imagen</th>
-          <th>Eliminar</th>
-        </tr>
-      </thead>
-      <tbody id="items-body">
-        {{ formset.management_form }}
-        {% for f in formset %}
-        <tr class="item-row">
-          <td>
-            {{ f.image }}
-            {{ f.id.as_hidden }}{{ f.product.as_hidden }}
-            {% if f.instance.image %}
-              <br><img class="thumb-sm" src="{{ f.instance.image.url }}" alt="">
-            {% endif %}
-          </td>
-          <td>{{ f.DELETE }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<div class="container container--mid">
+  <header class="page-header">
+    <div>
+      <h1>{{ title }}</h1>
     </div>
-    <button type="button" id="add-item" onclick="addItemRow()">+ Agregar foto</button>
+  </header>
 
-    <hr>
-    <button type="submit">Guardar</button>
-  </form>
+  <div class="card card--form-wide" data-photos data-photos-prefix="{{ formset.prefix }}">
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
 
-  <div id="empty-row-template" class="hidden">
-    <table><tbody>
-      <tr class="item-row">
-        <td>{{ formset.empty_form.image }}{{ formset.empty_form.id.as_hidden }}{{ formset.empty_form.product.as_hidden }}</td>
-        <td>{{ formset.empty_form.DELETE }}</td>
-      </tr>
-    </tbody></table>
+      {% if form.non_field_errors %}
+      <div class="form-errors">
+        <ul>
+          {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% for field in form %}
+        {% include "includes/field.html" with field=field only %}
+      {% endfor %}
+
+      <div class="mt-4">
+        <h2 class="section-title">Fotos</h2>
+
+        {{ formset.management_form }}
+
+        <div class="photo-list" data-photos-body>
+          {% for f in formset %}
+          <div class="photo-row">
+            <span class="photo-row__thumb">
+              {% if f.instance.image %}
+                <img class="thumb-sm" src="{{ f.instance.image.url }}" alt="">
+              {% endif %}
+            </span>
+            <div class="d-flex gap-3 flex-wrap flex-1">
+              {{ f.image }}
+              {{ f.id.as_hidden }}{{ f.product.as_hidden }}
+            </div>
+            <label class="check-field" for="{{ f.DELETE.id_for_label }}">
+              {{ f.DELETE }}
+              <span>Eliminar</span>
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+
+        <button type="button" class="btn btn--ghost btn--sm mt-3" data-photos-add>
+          <i class="material-icons material-icons--sm icon--gap-sm">add_photo_alternate</i> Agregar foto
+        </button>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn--primary">Guardar</button>
+        <a href="{% url 'product_list' %}" class="btn btn--ghost">Cancelar</a>
+      </div>
+    </form>
+
+    <template data-photos-source>
+      <div class="photo-row">
+        <span class="photo-row__thumb"></span>
+        <div class="d-flex gap-3 flex-wrap flex-1">
+          {{ formset.empty_form.image }}
+          {{ formset.empty_form.id.as_hidden }}{{ formset.empty_form.product.as_hidden }}
+        </div>
+        <label class="check-field" for="{{ formset.empty_form.DELETE.id_for_label }}">
+          {{ formset.empty_form.DELETE }}
+          <span>Eliminar</span>
+        </label>
+      </div>
+    </template>
   </div>
-</main>
-
-<script>
-function addItemRow() {
-  const totalForms = document.getElementById('id_{{ formset.prefix }}-TOTAL_FORMS');
-  const formCount = parseInt(totalForms.value, 10);
-
-  const sourceRow = document.querySelector('#empty-row-template tr');
-  const clone = sourceRow.cloneNode(true);
-  clone.innerHTML = clone.innerHTML.replace(/__prefix__/g, formCount);
-  document.getElementById('items-body').appendChild(clone);
-
-  totalForms.value = formCount + 1;
-}
-</script>
+</div>
 {% endblock %}

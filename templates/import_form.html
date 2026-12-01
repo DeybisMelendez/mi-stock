@@ -1,21 +1,40 @@
 {% extends "layout.html" %}
-
+{% block title %}Restaurar datos{% endblock %}
 {% block content %}
-<div class="container">
-    <h2>Restaurar datos desde un archivo de respaldo</h2>
-    <p>Sube un archivo JSON generado por la función de respaldo para restaurar todos los datos (categorías, productos, compras, ventas y gastos).</p>
-    <p><strong>Advertencia:</strong> Esta acción sobrescribirá cualquier dato existente con los mismos IDs. Asegúrate de tener un respaldo actualizado antes de proceder.</p>
-    
+<div class="container container--mid">
+  <header class="page-header">
+    <div>
+      <h1>Restaurar datos desde un archivo de respaldo</h1>
+    </div>
+  </header>
+
+  <div class="card card--form-wide">
+    <p class="text-muted">
+      Sube un archivo JSON generado por la función de respaldo para restaurar todos los datos
+      (categorías, productos, compras, ventas y gastos).
+    </p>
+
+    <div class="alert alert--warn">
+      <i class="material-icons alert__icon">warning</i>
+      <div>
+        <strong>Aviso</strong>
+        <p>Esta acción sobrescribirá cualquier dato existente con los mismos IDs. Asegúrate de tener un respaldo actualizado antes de proceder.</p>
+      </div>
+    </div>
+
     <form method="post" enctype="multipart/form-data">
-        {% csrf_token %}
-        <div>
-            <label for="backup_file">Archivo de respaldo (.json)</label>
-            <input type="file" id="backup_file" name="backup_file" accept=".json" required>
-        </div>
-        <div>
-            <button type="submit" class="secondary">Restaurar datos</button>
-            <a href="{% url 'home' %}" class="contrast">Cancelar</a>
-        </div>
+      {% csrf_token %}
+      <div class="field">
+        <label for="backup_file">Archivo de respaldo (.json)</label>
+        <input type="file" id="backup_file" name="backup_file" accept=".json" required>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn--primary">
+          <i class="material-icons material-icons--sm icon--gap-sm">cloud_upload</i> Restaurar datos
+        </button>
+        <a href="{% url 'home' %}" class="btn btn--ghost">Cancelar</a>
+      </div>
     </form>
+  </div>
 </div>
 {% endblock %}

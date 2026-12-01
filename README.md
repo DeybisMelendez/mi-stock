@@ -19,11 +19,43 @@
 
 ---
 
+## 🚀 Cómo ejecutarlo
+
+El repositorio incluye un script que activa el entorno virtual y levanta el
+servidor de desarrollo:
+
+```bash
+./run.sh                # http://127.0.0.1:8000
+./run.sh 9000           # puerto personalizado
+./run.sh 0.0.0.0 8000   # accesible desde la red local
+```
+
+Requisitos previos:
+
+```bash
+python3 -m venv .env
+.env/bin/pip install -r requirements.txt
+```
+
+Además hace falta un archivo `.secret` en la raíz con las claves
+`DJANGO_SECRET_KEY` y `DJANGO_DEBUG`.
+
+Manualmente (con el entorno ya activo) también funciona:
+
+```bash
+source .env/bin/activate
+python manage.py runserver
+```
+
+---
+
 ## 🛠️ Tecnologías usadas
 
 - [Python 3.x](https://www.python.org/)
-- [Pico CSS](https://picocss.com/)
+- CSS propio (tema oscuro, mobile-first, sin framework de estilos)
+- JavaScript vanilla (sin framework)
 - [Google Icons](https://fonts.googleapis.com/icon?family=Material+Icons)
-- [AlpineJS](https://alpinejs.dev/)
+- [Grid.js](https://gridjs.io/) (tablas)
+- [Chart.js](https://www.chartjs.org/) (gráficos del dashboard)
 - [Django 5.x](https://www.djangoproject.com/)
 - SQLite (base de datos por defecto)

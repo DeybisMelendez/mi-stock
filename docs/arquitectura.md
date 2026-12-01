@@ -12,8 +12,8 @@ para uso personal o pequeños negocios. Toda la lógica vive en una única app
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                       Navegador (cliente)                    │
-│            Pico CSS + Material Icons (CDN)                   │
-│            AlpineJS + Chart.js + Grid.js (CDN)               │
+│         CSS propio + Material Icons (CDN)                   │
+│         JS vanilla + Chart.js + Grid.js (CDN)               │
 └─────────────────────────────────────────────────────────────┘
                               │ HTTP
                               ▼
@@ -63,9 +63,9 @@ para uso personal o pequeños negocios. Toda la lógica vive en una única app
 │   └── tests.py              # Vacío (no hay suite)
 │
 ├── templates/                # Plantillas a nivel de proyecto
-│   ├── layout.html           # Layout base con navbar y CDN
+│   ├── layout.html           # Layout base con topbar + drawer y CDN
 │   ├── includes/             # Parciales: grid_table, tag_filter,
-│   │                         # period_nav, messages
+│   │                         # period_nav, field, messages
 │   ├── <m>_list.html         # Lista por modelo (category, tag,
 │   │                         # customer, product, purchase, sale...)
 │   ├── <m>_form.html         # Form por modelo (category, tag,
@@ -81,7 +81,9 @@ para uso personal o pequeños negocios. Toda la lógica vive en una única app
 │   └── registration/
 │       └── login.html        # Login estándar
 │
-├── static/css/styles.css     # Hoja de estilos de la app
+├── static/
+│   ├── css/styles.css        # Hoja de estilos de la app (tema oscuro)
+│   └── js/app.js             # JavaScript vanilla (módulos data-*)
 ├── docs/                     # Esta documentación
 ├── AGENTS.md                 # Convenciones operativas para agentes
 └── README.md
@@ -104,13 +106,39 @@ para uso personal o pequeños negocios. Toda la lógica vive en una única app
 
 No hay servidor de producción configurado: solo `runserver` para desarrollo.
 
-### Frontend (todo por CDN, sin build step)
+### Script de arranque (`run.sh`)
 
-- **[Pico CSS 2.x](https://picocss.com/)** — base del estilo, tema naranja
-  cargado desde CDN.
-- **[Material Icons](https://fonts.google.com/icons)** — iconografía.
-- **[AlpineJS](https://alpinejs.dev/)** — reactividad ligera
-  (tabs, subtotales de facturas, mensajes descartables, galería de fotos).
+Atajo para levantar el servidor de desarrollo sin activar el virtualenv a
+mano. Vive en la raíz del repo y es ejecutable.
+
+```bash
+./run.sh                # http://127.0.0.1:8000
+./run.sh 9000           # puerto personalizado
+./run.sh 0.0.0.0 8000   # accesible desde la red local
+```
+
+Qué hace:
+
+1. Se mueve a la raíz del proyecto (donde está `manage.py`), para poder
+   invocarlo desde cualquier directorio.
+2. Verifica que exista el virtualenv en `.env/` y que `.secret` esté
+   presente; si falta alguno, muestra el error y las instrucciones y
+   sale con código 1.
+3. Activa `.env/bin/activate` y ejecuta `python manage.py runserver
+   HOST:PORT`.
+
+No modifica el código de la app: es solo un wrapper de arranque.
+
+### Frontend (CSS y JS propios, libs por CDN, sin build step)
+
+- **CSS propio** (`static/css/styles.css`) — sistema de diseño completo,
+  tema **únicamente oscuro**, mobile-first. **No se usa Pico CSS ni ningún
+  framework de estilos.** Ver [`docs/estilos.md`](estilos.md).
+- **JavaScript vanilla** (`static/js/app.js`) — módulos con atributos
+  `data-*` para el drawer, tabs, galería, toasts y formsets.
+  **No se usa AlpineJS ni ningún framework.** Ver
+  [`docs/frontend.md`](frontend.md).
+- **[Material Icons](https://fonts.google.com/icons)** — iconografía (CDN).
 - **[Chart.js](https://www.chartjs.org/)** — gráficos del dashboard
   (`home.html`), cargado solo en esa página.
 - **[Grid.js](https://gridjs.io/)** — tablas con búsqueda y paginación
@@ -123,8 +151,9 @@ No hay servidor de producción configurado: solo `runserver` para desarrollo.
 - `package.json`.
 - Pipelines de build para frontend.
 
-Si necesitas CSS, va en `static/css/styles.css`. Ver
-[`docs/estilos.md`](estilos.md).
+Si necesitas CSS, va en `static/css/styles.css`; si necesitas JS, en
+`static/js/app.js`. Ver [`docs/estilos.md`](estilos.md) y
+[`docs/frontend.md`](frontend.md).
 
 ### Internacionalización
 
@@ -193,16 +222,20 @@ están en `views.py`. Detalles en [`formularios.md`](formularios.md).
 ### 6. Plantillas
 
 Todas viven en `templates/` (no hay `stock/templates/`). `layout.html`
-provee la barra de navegación con dropdown agrupado (Catálogo /
-Operaciones / Reportes / Cuenta / Datos) y carga todos los CDN.
+provee la **topbar** fija y el **drawer lateral** con el menú agrupado
+(Catálogo / Operaciones / Reportes / Cuenta / Datos) y carga los CDN.
 
 Detalle en [`frontend.md`](frontend.md).
 
-### 7. Estilos
+### 7. Estilos y JavaScript
 
-Una sola hoja: `static/css/styles.css`. Convenciones BEM-light, tokens
-propios `--ms-*` que derivan de variables de Pico, sin `style=""` ni
-`<style>` en templates. Ver [`docs/estilos.md`](estilos.md).
+- **Estilos**: una sola hoja, `static/css/styles.css`. Sistema de diseño
+  propio con tokens (`--bg`, `--surface`, `--accent`, …), tema únicamente
+  oscuro, convenciones BEM-light, sin `style=""` ni `<style>` en
+  templates. Ver [`docs/estilos.md`](estilos.md).
+- **JavaScript**: un solo archivo, `static/js/app.js`. Módulos vanilla
+  auto-inicializados por atributos `data-*` (drawer, tabs, galería, toasts,
+  formsets de líneas y fotos). Ver [`docs/frontend.md`](frontend.md).
 
 ## Flujo de un request típico
 
@@ -213,7 +246,8 @@ propios `--ms-*` que derivan de variables de Pico, sin `style=""` ni
    (`headers_json` + `data_json`, con la celda de acciones como objeto).
 4. Renderiza `templates/product_list.html` con el contexto.
 5. En el navegador, el parcial `includes/grid_table.html` monta Grid.js
-   con búsqueda y paginación, y AlpineJS activa los tabs.
+   con búsqueda y paginación, y el módulo `tabs` de `static/js/app.js`
+   activa las pestañas.
 
 ## Lo que NO está en el proyecto
 

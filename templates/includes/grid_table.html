@@ -3,7 +3,7 @@ Parámetros (usar con `only`):
 - container_id: id único del div contenedor
 - headers_json: JSON array con los encabezados (la última celda puede ser "Acciones")
 - data_json: JSON array de filas (cada fila es un array de strings;
-  si hay acciones, la última celda es un objeto/JSON con detail/edit/toggle/void/reactivate)
+  si hay acciones, la última celda es un objeto/JSON con detail/edit/toggle)
 - sort_values_json: (opcional) JSON array de filas paralelo a data_json con
   los valores numéricos de ordenamiento. Cada celda es un número (float) si
   la columna correspondiente es numérica (Stock, Precio, Total, Monto...),
@@ -26,6 +26,8 @@ estas acciones no se serializan en las listas.
 <script>
   document.addEventListener('DOMContentLoaded', function() {
     const container = document.getElementById('{{ container_id }}');
+    if (!container) return;
+
     const headers = {{ headers_json|safe }};
     const rawData = {{ data_json|safe }};
     const sortValues = {% if sort_values_json %}{{ sort_values_json|safe }}{% else %}[]{% endif %};
@@ -33,7 +35,7 @@ estas acciones no se serializan en las listas.
     const emptyMessage = '{{ empty_message|default:"No hay registros."|escapejs }}';
 
     if (rawData.length === 0) {
-      container.innerHTML = '<p class="muted">' + emptyMessage + '</p>';
+      container.innerHTML = '<div class="empty-state"><i class="material-icons">inbox</i><p>' + emptyMessage + '</p></div>';
       return;
     }
 
@@ -46,8 +48,6 @@ estas acciones no se serializan en las listas.
       const form = document.createElement('form');
       form.method = 'post';
       form.action = action;
-      form.style.display = 'inline';
-      form.style.margin = '0';
       const csrf = document.createElement('input');
       csrf.type = 'hidden';
       csrf.name = 'csrfmiddlewaretoken';
@@ -63,6 +63,19 @@ estas acciones no se serializan en las listas.
       return form;
     }
 
+    function makeIconLink(href, iconName, title) {
+      const a = document.createElement('a');
+      a.href = href;
+      a.className = 'icon-btn';
+      a.title = title;
+      a.setAttribute('aria-label', title);
+      const i = document.createElement('i');
+      i.className = 'material-icons material-icons--sm';
+      i.textContent = iconName;
+      a.appendChild(i);
+      return a;
+    }
+
     function makeIconBtn(iconName, title) {
       const btn = document.createElement('button');
       btn.type = 'submit';
@@ -70,7 +83,7 @@ estas acciones no se serializan en las listas.
       btn.title = title;
       btn.setAttribute('aria-label', title);
       const i = document.createElement('i');
-      i.className = 'material-icons';
+      i.className = 'material-icons material-icons--sm';
       i.textContent = iconName;
       btn.appendChild(i);
       return btn;
@@ -85,7 +98,7 @@ estas acciones no se serializan en las listas.
       });
     }
 
-    const data = rawData.map(function(row, rowIdx) {
+    const data = rawData.map(function(row) {
       return row.map(function(cell, idx) {
         // Última columna con acciones (si showActions)
         if (showActions && idx === row.length - 1) {
@@ -94,24 +107,14 @@ estas acciones no se serializan en las listas.
           catch (e) { actions = null; }
 
           const span = document.createElement('span');
-          span.style.display = 'inline-flex';
-          span.style.gap = '0.5rem';
-          span.style.alignItems = 'center';
+          span.className = 'row-actions';
 
           if (actions && actions.detail) {
-            const a = document.createElement('a');
-            a.href = actions.detail;
-            a.innerHTML = '<i class="material-icons">visibility</i>';
-            a.title = 'Ver';
-            span.appendChild(a);
+            span.appendChild(makeIconLink(actions.detail, 'visibility', 'Ver'));
           }
 
           if (actions && actions.edit) {
-            const a = document.createElement('a');
-            a.href = actions.edit;
-            a.innerHTML = '<i class="material-icons">edit</i>';
-            a.title = 'Editar';
-            span.appendChild(a);
+            span.appendChild(makeIconLink(actions.edit, 'edit', 'Editar'));
           }
 
           if (actions && actions.toggle) {
@@ -123,13 +126,18 @@ estas acciones no se serializan en las listas.
 
           return span;
         }
-        // Columna numérica con sort por sortValues
-        if (numericCols[idx] && cell && typeof cell === 'object' && 'display' in cell) {
-          return cell;
-        }
         return cell;
       });
     });
+
+    function sortIcon(order) {
+      const icon = document.createElement('i');
+      icon.className = 'material-icons material-icons--sm gridjs-sort-icon';
+      icon.textContent = order === 'asc' ? 'arrow_upward'
+                         : order === 'desc' ? 'arrow_downward'
+                         : 'unfold_more';
+      return icon;
+    }
 
     const columns = headers.map(function(header, index) {
       if (showActions && index === headers.length - 1) {
@@ -148,14 +156,7 @@ estas acciones no se serializan en las listas.
               if (isNaN(bv)) return -1;
               return av - bv;
             },
-            icon: function(order) {
-              const icon = document.createElement('i');
-              icon.className = 'material-icons gridjs-sort-icon';
-              icon.textContent = order === 'asc' ? 'arrow_upward'
-                               : order === 'desc' ? 'arrow_downward'
-                               : 'unfold_more';
-              return icon;
-            }
+            icon: sortIcon
           },
           formatter: function(cell) {
             if (cell && typeof cell === 'object' && 'display' in cell) return cell.display;
@@ -165,16 +166,7 @@ estas acciones no se serializan en las listas.
       }
       return {
         name: header,
-        sort: {
-          icon: function(order) {
-            const icon = document.createElement('i');
-            icon.className = 'material-icons gridjs-sort-icon';
-            icon.textContent = order === 'asc' ? 'arrow_upward'
-                             : order === 'desc' ? 'arrow_downward'
-                             : 'unfold_more';
-            return icon;
-          }
-        }
+        sort: { icon: sortIcon }
       };
     });
 
@@ -194,7 +186,5 @@ estas acciones no se serializan en las listas.
         }
       }
     }).render(container);
-
-    document.querySelectorAll('.gridjs-pages').forEach(function(el) { el.setAttribute('role', 'group'); });
   });
 </script>

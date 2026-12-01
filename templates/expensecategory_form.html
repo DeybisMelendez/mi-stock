@@ -1,11 +1,31 @@
 {% extends "layout.html" %}
+{% block title %}{{ title }}{% endblock %}
 {% block content %}
-<main class="container">
-  <h1>{{ title }}</h1>
-  <form method="post">
-    {% csrf_token %}
-    {{ form.as_div }}
-    <button type="submit">Guardar</button>
-  </form>
-</main>
+<div class="container container--mid">
+  <header class="page-header">
+    <div>
+      <h1>{{ title }}</h1>
+    </div>
+  </header>
+
+  <div class="card card--form-wide">
+    <form method="post">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+      <div class="form-errors">
+        <ul>
+          {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      {% for field in form %}
+        {% include "includes/field.html" with field=field only %}
+      {% endfor %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn--primary">Guardar</button>
+        <a href="{% url 'expensecategory_list' %}" class="btn btn--ghost">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}

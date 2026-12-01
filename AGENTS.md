@@ -18,7 +18,10 @@ Django 5 inventory app (`mi-stock`). Single real app is `stock`; `mistock/` is t
 ## Commands
 
 ```bash
-python manage.py runserver              # dev server
+./run.sh                               # dev server (activates .env/ venv + checks .secret)
+./run.sh 9000                          # dev server on a custom port
+./run.sh 0.0.0.0 8000                  # dev server reachable from the LAN
+python manage.py runserver              # dev server (venv already active)
 python manage.py makemigrations stock   # after model changes
 python manage.py migrate
 python manage.py createsuperuser        # needed to log in (all views are @login_required)
@@ -38,9 +41,16 @@ There is no lint/typecheck/formatter config in the repo. CI: none.
 - **Invoices use inline formsets**: `purchase_invoice_form_view` / `sale_invoice_form_view` build `PurchaseItemFormSet` / `SaleItemFormSet` via `inlineformset_factory`. Edit both the invoice form and the item formset together.
 - **All views are `@login_required`**. Auth URLs live at `/accounts/` via `django.contrib.auth.urls`; `LOGIN_REDIRECT_URL = '/'`.
 - URL slugs are in Spanish (`compras/`, `ventas/`, `resultados/`, `exportar/`, `importar/`). Locale is `es-ni`, timezone `America/Managua`.
-- Templates: project-level at `templates/` (not per-app). Frontend is Pico CSS + AlpineJS via CDN, no JS build step and no `static/` source assets to compile.
+- Templates: project-level at `templates/` (not per-app). Frontend is custom CSS + vanilla JS, no JS build step and no `static/` source assets to compile.
 
 ## Templates convention
+
+- **El CSS es propio** (`static/css/styles.css`), tema **únicamente oscuro** (no hay toggle claro/oscuro). **No uses Pico CSS ni `var(--pico-*)`** — ya no están en el proyecto.
+- **El JS es vanilla** (`static/js/app.js`), sin AlpineJS. La interactividad se resuelve con atributos `data-*` y módulos idempotentes (flag `dataset.xReady`). **No uses `x-data`, `x-show`, `@click`** ni ningún framework.
+- Se mantienen **Grid.js** (tablas, vía el parcial `includes/grid_table.html`), **Chart.js** (solo `home.html`) y **Material Icons** (CDN).
+- Los campos de formulario se renderizan con `{% include "includes/field.html" with field=field only %}`, **no** con `{{ form.as_div }}`.
+- Los datos JSON que consume el JS se pasan con la etiqueta `json_script`, **no** con `json.dumps()` + `|escapejs`.
+- **Sin `style=""` y sin `<style>`** en templates: todo el estilo vive en `static/css/styles.css` (ver `docs/estilos.md`).
 
 `stock/templatetags/getattribute.py` provides the `markdown_safe` filter (markdown → sanitized HTML for `product_detail.html`). List views serialize rows in Python (`headers_json` / `data_json`) and delegate the Grid.js table to the `includes/grid_table.html` partial.
 

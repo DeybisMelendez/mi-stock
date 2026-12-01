@@ -4,10 +4,10 @@ Parámetros (usar con `only`):
 - period: período actual
 - periods: lista de pares (clave, etiqueta)
 {% endcomment %}
-<nav class="d-flex gap-2 flex-wrap">
+<nav class="segmented" aria-label="Período">
   {% for key, label in periods %}
   {% if key == period %}
-  <a href="{% url url_name key %}" aria-current="page"><strong>{{ label }}</strong></a>
+  <a href="{% url url_name key %}" aria-current="page">{{ label }}</a>
   {% else %}
   <a href="{% url url_name key %}">{{ label }}</a>
   {% endif %}

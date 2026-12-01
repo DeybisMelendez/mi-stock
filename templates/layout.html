@@ -1,112 +1,96 @@
-{% load static %}
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Mi Stock</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link
-        rel="stylesheet"
-        href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.orange.min.css"
-    >
+    <meta name="color-scheme" content="dark">
+    <title>{% block title %}Mi Stock{% endblock %}</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
 </head>
 <body>
-    <nav class="container">
-        {% if user.is_authenticated %}
-        <ul>
-            <li>
-                <button type="button" class="nav-toggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="nav-panel">
-                    <i class="material-icons nav-toggle__icon">menu</i>
+<div class="app-shell">
+
+    <header class="topbar">
+        <div class="container topbar__inner">
+            <div class="d-flex gap-2">
+                {% if user.is_authenticated %}
+                <button type="button" class="btn btn--icon" data-drawer-toggle
+                        aria-label="Abrir menú" aria-expanded="false" aria-controls="app-drawer">
+                    <i class="material-icons">menu</i>
                 </button>
-            </li>
-        </ul>
-        <ul>
-            <li><a href="{% url 'home' %}"><strong>Home</strong></a></li>
-        </ul>
-        {% else %}
-        <ul>
-            <li><a href="{% url 'login' %}">Iniciar sesión</a></li>
-        </ul>
-        {% endif %}
-    </nav>
+                {% endif %}
+                <a href="{% url 'home' %}" class="topbar__brand">
+                    <span class="topbar__mark"><i class="material-icons material-icons--sm">inventory_2</i></span>
+                    <span>Mi Stock</span>
+                </a>
+            </div>
+
+            <nav class="topbar__actions" aria-label="Acciones de cuenta">
+                {% if user.is_authenticated %}
+                <a href="{% url 'home' %}" class="btn btn--icon" aria-label="Inicio" title="Inicio">
+                    <i class="material-icons">dashboard</i>
+                </a>
+                <a href="{% url 'user_profile' %}" class="topbar__avatar"
+                   aria-label="Perfil de usuario" title="{{ user.username }}">
+                    {{ user.username|first }}
+                </a>
+                {% else %}
+                <a href="{% url 'login' %}" class="btn btn--primary btn--sm">Iniciar sesión</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
 
     {% if user.is_authenticated %}
     <input type="hidden" id="csrf-token" value="{{ csrf_token }}">
-    <div class="nav-backdrop" aria-hidden="true" hidden></div>
-    <aside id="nav-panel" class="nav-panel" aria-label="Menú principal" hidden>
-        <div class="nav-panel__head">
-            <strong>Menú</strong>
-            <button type="button" class="nav-panel__close" aria-label="Cerrar menú">
+    <div class="backdrop" data-drawer-backdrop hidden></div>
+    <aside id="app-drawer" class="drawer" data-drawer aria-label="Menú principal" aria-hidden="true" inert>
+        <div class="drawer__head">
+            <span class="drawer__title">Menú</span>
+            <button type="button" class="btn btn--icon" data-drawer-close aria-label="Cerrar menú">
                 <i class="material-icons">close</i>
             </button>
         </div>
-        <ul class="nav-panel__list">
-            <li class="nav-panel__section">Catálogo</li>
+        <ul class="drawer__list">
+            <li class="drawer__section">Catálogo</li>
             <li><a href="{% url 'product_list' %}"><i class="material-icons icon icon--gap-md">inventory_2</i>Productos</a></li>
             <li><a href="{% url 'category_list' %}"><i class="material-icons icon icon--gap-md">label</i>Categorías</a></li>
             <li><a href="{% url 'tag_list' %}"><i class="material-icons icon icon--gap-md">sell</i>Etiquetas</a></li>
             <li><a href="{% url 'customer_list' %}"><i class="material-icons icon icon--gap-md">group</i>Clientes</a></li>
             <li><a href="{% url 'expensecategory_list' %}"><i class="material-icons icon icon--gap-md">paid</i>Categorías de Gastos</a></li>
             <li><a href="{% url 'otherincomecategory_list' %}"><i class="material-icons icon icon--gap-md">label</i>Categorías de Otros Ingresos</a></li>
-            <li class="nav-panel__divider"></li>
-            <li class="nav-panel__section">Operaciones</li>
+            <li class="drawer__divider"></li>
+            <li class="drawer__section">Operaciones</li>
             <li><a href="{% url 'sale_list' %}"><i class="material-icons icon icon--gap-md">point_of_sale</i>Ventas</a></li>
             <li><a href="{% url 'purchase_list' %}"><i class="material-icons icon icon--gap-md">shopping_cart</i>Compras</a></li>
             <li><a href="{% url 'expense_list' %}"><i class="material-icons icon icon--gap-md">payments</i>Gastos</a></li>
             <li><a href="{% url 'otherincome_list' %}"><i class="material-icons icon icon--gap-md">account_balance_wallet</i>Otros Ingresos</a></li>
-            <li class="nav-panel__divider"></li>
-            <li class="nav-panel__section">Reportes</li>
+            <li class="drawer__divider"></li>
+            <li class="drawer__section">Reportes</li>
             <li><a href="{% url 'month_result' '0' %}"><i class="material-icons icon icon--gap-md">bar_chart</i>Resultados</a></li>
             <li><a href="{% url 'sales_by_department' %}"><i class="material-icons icon icon--gap-md">map</i>Ventas por depto</a></li>
             <li><a href="{% url 'sales_by_tag' %}"><i class="material-icons icon icon--gap-md">sell</i>Ventas por etiqueta</a></li>
-            <li class="nav-panel__divider"></li>
-            <li class="nav-panel__section">Cuenta</li>
+            <li class="drawer__divider"></li>
+            <li class="drawer__section">Cuenta</li>
             <li><a href="{% url 'user_profile' %}"><i class="material-icons icon icon--gap-md">person</i>Perfil</a></li>
-            <li class="nav-panel__divider"></li>
-            <li class="nav-panel__section">Datos</li>
+            <li class="drawer__divider"></li>
+            <li class="drawer__section">Datos</li>
             <li><a href="{% url 'export_data' %}"><i class="material-icons icon icon--gap-md">cloud_download</i>Respaldar datos</a></li>
             <li><a href="{% url 'import_data' %}"><i class="material-icons icon icon--gap-md">cloud_upload</i>Restaurar datos</a></li>
         </ul>
     </aside>
     {% endif %}
-    {% include "includes/messages.html" %}
-    {% block content %}
-    {% endblock %}
-    <script src="//unpkg.com/alpinejs" defer></script>
-    <script src="https://unpkg.com/gridjs/dist/gridjs.umd.js"></script>
-    {% if user.is_authenticated %}
-    <script>
-        (function () {
-            var panel = document.getElementById('nav-panel');
-            var backdrop = document.querySelector('.nav-backdrop');
-            var toggle = document.querySelector('.nav-toggle');
-            var closeBtn = panel ? panel.querySelector('.nav-panel__close') : null;
-            if (!panel || !backdrop || !toggle) return;
 
-            function open() {
-                panel.hidden = false;
-                backdrop.hidden = false;
-                toggle.setAttribute('aria-expanded', 'true');
-                document.body.style.overflow = 'hidden';
-            }
+    <main class="app-main">
+        {% include "includes/messages.html" %}
+        {% block content %}{% endblock %}
+    </main>
 
-            function close() {
-                panel.hidden = true;
-                backdrop.hidden = true;
-                toggle.setAttribute('aria-expanded', 'false');
-                document.body.style.overflow = '';
-            }
+</div>
 
-            toggle.addEventListener('click', open);
-            closeBtn.addEventListener('click', close);
-            backdrop.addEventListener('click', close);
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape' && !panel.hidden) close();
-            });
-        })();
-    </script>
-    {% endif %}
+<script src="https://unpkg.com/gridjs/dist/gridjs.umd.js"></script>
+<script src="{% static 'js/app.js' %}" defer></script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

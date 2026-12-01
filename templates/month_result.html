@@ -1,210 +1,219 @@
 {% extends "layout.html" %}
 {% load humanize %}
 {% block title %}Estado de resultados{% endblock %}
-
 {% block content %}
-<main class="container">
+<div class="container container--mid">
 
-  <h1>Estado de resultados mensual</h1>
+  <header class="page-header">
+    <div>
+      <h1>Estado de resultados mensual</h1>
+      <p class="page-header__sub">{{ start|date:"F Y" }}</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'month_result' offset|add:'1' %}" class="btn btn--ghost btn--sm">
+        <i class="material-icons material-icons--sm icon--gap-sm">chevron_left</i> Mes anterior
+      </a>
+      {% if offset > 0 %}
+      <a href="{% url 'month_result' offset|add:'-1' %}" class="btn btn--ghost btn--sm">
+        Mes siguiente <i class="material-icons material-icons--sm icon--gap-sm">chevron_right</i>
+      </a>
+      {% endif %}
+    </div>
+  </header>
 
-  <h3>{{ start|date:"F Y" }}</h3>
+  <section class="section-stack">
+    <div class="card">
+      <h2 class="card__title mb-2">Resumen</h2>
 
-  <section>
-    <h2>Resumen</h2>
-    <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Concepto</th>
-          <th>Monto (C$)</th>
-          <th>% sobre ingresos</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><strong>Ingresos</strong></td>
-          <td>{{ income|floatformat:2|intcomma }}</td>
-          <td>100.00%</td>
-        </tr>
-        <tr>
-          <td>Costos de venta</td>
-          <td>({{ costs|floatformat:2|intcomma }})</td>
-          <td>{{ costs_pct|floatformat:2 }}%</td>
-        </tr>
-        <tr>
-          <td><strong>Utilidad bruta</strong></td>
-          <td>{{ gross_profit|floatformat:2|intcomma }}</td>
-          <td>{{ gross_margin_pct|floatformat:2 }}%</td>
-        </tr>
-        <tr>
-          <td>Otros ingresos</td>
-          <td>{{ other_income|floatformat:2|intcomma }}</td>
-          <td>{{ other_income_pct|floatformat:2 }}%</td>
-        </tr>
-        <tr>
-          <td>Gastos operativos</td>
-          <td>({{ expenses|floatformat:2|intcomma }})</td>
-          <td>{{ expenses_pct|floatformat:2 }}%</td>
-        </tr>
-        <tr>
-          <td><strong>Utilidad neta</strong></td>
-          <td><mark>{{ net_profit|floatformat:2|intcomma }}</mark></td>
-          <td>{{ net_margin_pct|floatformat:2 }}%</td>
-        </tr>
-      </tbody>
-    </table>
+      <div class="result-row">
+        <span class="result-row__label">Ingresos</span>
+        <span class="result-row__value">{{ income|floatformat:2|intcomma }}</span>
+        <span class="result-row__pct">100.00%</span>
+      </div>
+      <div class="result-row">
+        <span class="result-row__label">Costos de venta</span>
+        <span class="result-row__value">({{ costs|floatformat:2|intcomma }})</span>
+        <span class="result-row__pct">{{ costs_pct|floatformat:2 }}%</span>
+      </div>
+      <div class="result-row">
+        <span class="result-row__label">Utilidad bruta</span>
+        <span class="result-row__value">{{ gross_profit|floatformat:2|intcomma }}</span>
+        <span class="result-row__pct">{{ gross_margin_pct|floatformat:2 }}%</span>
+      </div>
+      <div class="result-row">
+        <span class="result-row__label">Otros ingresos</span>
+        <span class="result-row__value">{{ other_income|floatformat:2|intcomma }}</span>
+        <span class="result-row__pct">{{ other_income_pct|floatformat:2 }}%</span>
+      </div>
+      <div class="result-row">
+        <span class="result-row__label">Gastos operativos</span>
+        <span class="result-row__value">({{ expenses|floatformat:2|intcomma }})</span>
+        <span class="result-row__pct">{{ expenses_pct|floatformat:2 }}%</span>
+      </div>
+      <div class="result-row result-row--total">
+        <span class="result-row__label">Utilidad neta</span>
+        <span class="result-row__value">{{ net_profit|floatformat:2|intcomma }}</span>
+        <span class="result-row__pct">{{ net_margin_pct|floatformat:2 }}%</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-stack">
+    <h2 class="section-title">Ingresos y costos por categoría</h2>
+    <div class="card card--table">
+      {% if income_by_category %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Categoría</th>
+              <th class="text-end">Ingresos (C$)</th>
+              <th class="text-end">Costos (C$)</th>
+              <th class="text-end">Utilidad bruta (C$)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in income_by_category %}
+            <tr>
+              <td>{{ row.product__category__name|default:"Sin categoría" }}</td>
+              <td class="text-end text-num">{{ row.income|floatformat:2|intcomma }}</td>
+              <td class="text-end text-num">{{ row.cost|floatformat:2|intcomma }}</td>
+              <td class="text-end text-num">{{ row.gross|floatformat:2|intcomma }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <i class="material-icons">inbox</i>
+        <p>No hay ventas en este período.</p>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="section-stack">
+    <h2 class="section-title">Otros ingresos del mes</h2>
+    <div class="card card--table">
+      {% if other_income_by_category %}
+      <h3 class="card__title mb-3">Por categoría</h3>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Categoría</th>
+              <th class="text-end">Monto (C$)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in other_income_by_category %}
+            <tr>
+              <td>{{ row.category__name|default:"Sin categoría" }}</td>
+              <td class="text-end text-num">{{ row.total|floatformat:2|intcomma }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+
+      <h3 class="card__title mb-3 mt-4">Detalle</h3>
+      {% if other_income_list %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Categoría</th>
+              <th>Descripción</th>
+              <th class="text-end">Monto (C$)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for o in other_income_list %}
+            <tr>
+              <td class="text-nowrap">{{ o.date|date:"d/m/Y" }}</td>
+              <td>{{ o.category|default:"-" }}</td>
+              <td>{{ o.description|default:"-" }}</td>
+              <td class="text-end text-num">{{ o.amount|floatformat:2|intcomma }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <i class="material-icons">inbox</i>
+        <p>No hay otros ingresos en este período.</p>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="section-stack">
+    <h2 class="section-title">Gastos del mes</h2>
+    <div class="card card--table">
+      {% if expenses_by_category %}
+      <h3 class="card__title mb-3">Por categoría</h3>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Categoría</th>
+              <th class="text-end">Monto (C$)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in expenses_by_category %}
+            <tr>
+              <td>{{ row.category__name|default:"Sin categoría" }}</td>
+              <td class="text-end text-num">{{ row.total|floatformat:2|intcomma }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+
+      <h3 class="card__title mb-3 mt-4">Detalle</h3>
+      {% if expenses_list %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Categoría</th>
+              <th>Descripción</th>
+              <th class="text-end">Monto (C$)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for e in expenses_list %}
+            <tr>
+              <td class="text-nowrap">{{ e.date|date:"d/m/Y" }}</td>
+              <td>{{ e.category|default:"-" }}</td>
+              <td>{{ e.description|default:"-" }}</td>
+              <td class="text-end text-num">{{ e.amount|floatformat:2|intcomma }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <i class="material-icons">inbox</i>
+        <p>No hay gastos en este período.</p>
+      </div>
+      {% endif %}
     </div>
   </section>
 
   <section>
-    <h2>Ingresos y costos por categoría</h2>
-    {% if income_by_category %}
-    <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Categoría</th>
-          <th>Ingresos (C$)</th>
-          <th>Costos (C$)</th>
-          <th>Utilidad bruta (C$)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in income_by_category %}
-        <tr>
-          <td>{{ row.product__category__name|default:"Sin categoría" }}</td>
-          <td>{{ row.income|floatformat:2|intcomma }}</td>
-          <td>{{ row.cost|floatformat:2|intcomma }}</td>
-          <td>{{ row.gross|floatformat:2|intcomma }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    </div>
-    {% else %}
-    <p>No hay ventas en este período.</p>
-    {% endif %}
+    <a href="{% url 'month_result' 0 %}" class="btn btn--ghost">
+      <i class="material-icons material-icons--sm icon--gap-sm">today</i> Volver al mes actual
+    </a>
   </section>
 
-  <section>
-    <h2>Otros ingresos del mes</h2>
-
-    {% if other_income_by_category %}
-    <h4>Por categoría</h4>
-    <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Categoría</th>
-          <th>Monto (C$)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in other_income_by_category %}
-        <tr>
-          <td>{{ row.category__name|default:"Sin categoría" }}</td>
-          <td>{{ row.total|floatformat:2|intcomma }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    </div>
-    {% endif %}
-
-    <h4>Detalle</h4>
-    {% if other_income_list %}
-    <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Fecha</th>
-          <th>Categoría</th>
-          <th>Descripción</th>
-          <th>Monto (C$)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for o in other_income_list %}
-        <tr>
-          <td>{{ o.date|date:"d/m/Y" }}</td>
-          <td>{{ o.category|default:"-" }}</td>
-          <td>{{ o.description|default:"-" }}</td>
-          <td>{{ o.amount|floatformat:2|intcomma }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    </div>
-    {% else %}
-    <p>No hay otros ingresos en este período.</p>
-    {% endif %}
-  </section>
-
-  <section>
-    <h2>Gastos del mes</h2>
-
-    {% if expenses_by_category %}
-    <h4>Por categoría</h4>
-    <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Categoría</th>
-          <th>Monto (C$)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in expenses_by_category %}
-        <tr>
-          <td>{{ row.category__name|default:"Sin categoría" }}</td>
-          <td>{{ row.total|floatformat:2|intcomma }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    </div>
-    {% endif %}
-
-    <h4>Detalle</h4>
-    {% if expenses_list %}
-    <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th> Fecha</th>
-          <th>Categoría</th>
-          <th>Descripción</th>
-          <th>Monto (C$)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for e in expenses_list %}
-        <tr>
-          <td>{{ e.date|date:"d/m/Y" }}</td>
-          <td>{{ e.category|default:"-" }}</td>
-          <td>{{ e.description|default:"-" }}</td>
-          <td>{{ e.amount|floatformat:2|intcomma }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    </div>
-    {% else %}
-    <p>No hay gastos en este período.</p>
-    {% endif %}
-  </section>
-
-  <section>
-    <h3>Navegar</h3>
-    <a href="{% url 'month_result' offset|add:'1' %}" role="button">← Mes anterior</a>
-    {% if offset > 0 %}
-    <a href="{% url 'month_result' offset|add:'-1' %}" role="button">Mes siguiente →</a>
-    {% endif %}
-  </section>
-
-  <section>
-    <a href="{% url 'month_result' 0 %}">Volver al mes actual</a>
-  </section>
-
-</main>
+</div>
 {% endblock %}

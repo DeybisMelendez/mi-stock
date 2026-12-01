@@ -1,12 +1,17 @@
 {% extends "layout.html" %}
+{% block title %}{{ title }}{% endblock %}
 {% block content %}
-<main class="container">
-  <h1>{{ title }}</h1>
+<div class="container">
+  <header class="page-header">
+    <div>
+      <h1>{{ title }}</h1>
+    </div>
+  </header>
 
   {% include "includes/period_nav.html" with url_name="sales_by_department_period" period=period periods=periods only %}
 
-  <hr>
-
-  {% include "includes/grid_table.html" with container_id="gridjs-table" headers_json=headers_json data_json=data_json sort_values_json=sort_values_json|default:"[]" no_actions=True only %}
-</main>
+  <div class="card card--table mt-4">
+    {% include "includes/grid_table.html" with container_id="gridjs-table" headers_json=headers_json data_json=data_json sort_values_json=sort_values_json|default:"[]" no_actions=True only %}
+  </div>
+</div>
 {% endblock %}

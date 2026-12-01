@@ -1,26 +1,22 @@
 {% extends "layout.html" %}
+{% block title %}Dashboard{% endblock %}
 {% block content %}
+<div class="container">
 
-<main class="container">
-
-  <!-- ENCABEZADO -->
-  <header class="stack-md">
-    <h1>Dashboard del Negocio</h1>
-    <p>Resumen para toma de decisiones - {{ today|date:"d/m/Y" }}</p>
+  <header class="page-header">
+    <div>
+      <h1>Dashboard del Negocio</h1>
+      <p class="page-header__sub">Resumen para toma de decisiones — {{ today|date:"d/m/Y" }}</p>
+    </div>
   </header>
 
   <!-- KPIs -->
   <section class="section-stack">
     <div class="grid grid--cards">
 
-      <!-- VENTAS DEL MES -->
-      <article class="kpi-card kpi-card--primary">
-        <header>
-          <h3 class="kpi-card__title">Ventas del Mes</h3>
-        </header>
-        <p class="kpi-card__value">
-          C$ {{ income_this_month|floatformat:2 }}
-        </p>
+      <article class="kpi-card">
+        <h2 class="kpi-card__title">Ventas del Mes</h2>
+        <p class="kpi-card__value">C$ {{ income_this_month|floatformat:2 }}</p>
         <footer class="kpi-card__footer">
           {% if growth_month > 0 %}
             <span class="text-success">↗ {{ growth_month|floatformat:1 }}%</span> vs mes anterior
@@ -29,44 +25,27 @@
           {% else %}
             <span>→ Igual que mes anterior</span>
           {% endif %}
-          <br>
           <span>Semestre: C$ {{ income_semester|floatformat:2 }}</span>
-          <br>
           <span>Año: C$ {{ income_year|floatformat:2 }}</span>
         </footer>
       </article>
 
-      <!-- VALOR DE INVENTARIO -->
       <article class="kpi-card kpi-card--secondary">
-        <header>
-          <h3 class="kpi-card__title">Valor de Inventario</h3>
-        </header>
-        <p class="kpi-card__value">
-          C$ {{ inventory_value|floatformat:2 }}
-        </p>
+        <h2 class="kpi-card__title">Valor de Inventario</h2>
+        <p class="kpi-card__value">C$ {{ inventory_value|floatformat:2 }}</p>
       </article>
 
-      <!-- GANANCIA NETA DEL MES -->
       <article class="kpi-card kpi-card--success">
-        <header>
-          <h3 class="kpi-card__title">Ganancia Neta del Mes</h3>
-        </header>
-        <p class="kpi-card__value">
-          C$ {{ net_profit_month|floatformat:2 }}
-        </p>
+        <h2 class="kpi-card__title">Ganancia Neta del Mes</h2>
+        <p class="kpi-card__value">C$ {{ net_profit_month|floatformat:2 }}</p>
         <footer class="kpi-card__footer">
           <span>Margen neto: {{ net_margin_pct|floatformat:1 }}%</span>
         </footer>
       </article>
 
-      <!-- GASTOS DEL MES -->
       <article class="kpi-card kpi-card--danger">
-        <header>
-          <h3 class="kpi-card__title">Gastos del Mes</h3>
-        </header>
-        <p class="kpi-card__value">
-          C$ {{ expenses_this_month|floatformat:2 }}
-        </p>
+        <h2 class="kpi-card__title">Gastos del Mes</h2>
+        <p class="kpi-card__value">C$ {{ expenses_this_month|floatformat:2 }}</p>
         <footer class="kpi-card__footer">
           {% if expenses_growth > 0 %}
             <span class="text-error">↗ {{ expenses_growth|floatformat:1 }}%</span> vs mes anterior
@@ -81,58 +60,50 @@
     </div>
   </section>
 
-  <!-- TENDENCIAS -->
+  <!-- Tendencias -->
   <section class="section-stack">
-    <h2>Tendencias</h2>
+    <h2 class="section-title">Tendencias</h2>
 
     <div class="grid grid--charts">
-
-      <!-- VENTAS ÚLTIMOS 12 MESES -->
-      <article>
-        <header>
-          <h3>Ventas últimos 12 meses</h3>
-        </header>
-        <canvas id="monthlyChart" height="200"></canvas>
+      <article class="card">
+        <h3 class="card__title mb-3">Ventas últimos 12 meses</h3>
+        <div class="chart-box">
+          <canvas id="monthlyChart"></canvas>
+        </div>
       </article>
 
-      <!-- VENTAS POR CATEGORÍA -->
-      <article>
-        <header>
-          <h3>Ingresos por categoría (30 días)</h3>
-        </header>
-        <canvas id="categoryChart" height="200"></canvas>
+      <article class="card">
+        <h3 class="card__title mb-3">Ingresos por categoría (30 días)</h3>
+        <div class="chart-box">
+          <canvas id="categoryChart"></canvas>
+        </div>
       </article>
-
     </div>
   </section>
 
-  <!-- PRODUCTOS MÁS VENDIDOS -->
+  <!-- Productos más vendidos -->
   <section class="section-stack">
-    <h2>Productos Más Vendidos</h2>
+    <h2 class="section-title">Productos Más Vendidos</h2>
 
-    <article>
-      <div x-data="{ tab: 'mes' }">
-        <div role="tablist" class="tabs-bar">
-          <button role="tab" :class="tab === 'mes' ? 'contrast' : 'outline'"
-                  @click="tab = 'mes'">Mes</button>
-          <button role="tab" :class="tab === 'semestre' ? 'contrast' : 'outline'"
-                  @click="tab = 'semestre'">Semestre</button>
-          <button role="tab" :class="tab === 'año' ? 'contrast' : 'outline'"
-                  @click="tab = 'año'">Año</button>
+    <article class="card" data-tabs-scope>
+      <nav class="tabs" data-tabs role="tablist" aria-label="Período de productos más vendidos">
+        <button type="button" class="tab is-active" data-tab="mes" role="tab" aria-selected="true">Mes</button>
+        <button type="button" class="tab" data-tab="semestre" role="tab" aria-selected="false">Semestre</button>
+        <button type="button" class="tab" data-tab="año" role="tab" aria-selected="false">Año</button>
+      </nav>
+
+      {% for key, products, period_url in top_products %}
+      <div data-tab-panel="{{ key }}" {% if key != 'mes' %}hidden{% endif %}>
+        <div class="flex-between mb-3">
+          <small class="text-muted">
+            {% if key == 'mes' %}{{ month_label }}{% elif key == 'semestre' %}{{ semester_label }}{% else %}{{ year_label }}{% endif %}
+          </small>
+          <a href="{% url 'top_products_period' period_url %}" class="text-small">Ver todos</a>
         </div>
 
-        {% for key, products, period_url in top_products %}
-        <div x-show="tab === '{{ key }}'">
-          <div class="flex-between tabs-bar__head">
-            <small class="muted">
-              {% if key == 'mes' %}{{ month_label }}{% elif key == 'semestre' %}{{ semester_label }}{% else %}{{ year_label }}{% endif %}
-            </small>
-            <a href="{% url 'top_products_period' period_url %}" class="text-small">Ver todos</a>
-          </div>
-
-          {% if products %}
-          <div class="table-wrap">
-          <table class="table-stripped">
+        {% if products %}
+        <div class="table-wrap">
+          <table class="table table--striped">
             <thead>
               <tr>
                 <th class="text-start">#</th>
@@ -146,101 +117,119 @@
             <tbody>
               {% for product in products %}
               <tr>
-                <td>{{ forloop.counter }}</td>
+                <td class="text-faint">{{ forloop.counter }}</td>
                 <td>{{ product.product__name }}</td>
-                <td>{{ product.product__category__name|default:"Sin categoría" }}</td>
-                <td class="text-end">{{ product.total_sold }}</td>
-                <td class="text-end">C$ {{ product.total_revenue|floatformat:2 }}</td>
-                <td class="text-end">{{ product.percentage|floatformat:1 }}%</td>
+                <td class="text-muted">{{ product.product__category__name|default:"Sin categoría" }}</td>
+                <td class="text-end text-num">{{ product.total_sold }}</td>
+                <td class="text-end text-num">C$ {{ product.total_revenue|floatformat:2 }}</td>
+                <td class="text-end text-num">{{ product.percentage|floatformat:1 }}%</td>
               </tr>
               {% endfor %}
             </tbody>
           </table>
-          </div>
-          {% else %}
-          <p>No hay ventas en este período.</p>
-          {% endif %}
         </div>
-        {% endfor %}
-
+        {% else %}
+        <div class="empty-state">
+          <i class="material-icons">inbox</i>
+          <p>No hay ventas en este período.</p>
+        </div>
+        {% endif %}
       </div>
+      {% endfor %}
     </article>
   </section>
 
-  </main>
+</div>
+{% endblock %}
 
-<!-- CHART.JS -->
+{% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
 <script>
-// Ventas últimos 12 meses
-const monthlyCtx = document.getElementById('monthlyChart').getContext('2d');
-new Chart(monthlyCtx, {
-    type: 'bar',
-    data: {
-        labels: {{ monthly_labels_json|safe }},
-        datasets: [{
-            label: 'Ingresos (C$)',
-            data: {{ monthly_values_json|safe }},
-            backgroundColor: 'rgba(75, 192, 192, 0.6)',
-            borderColor: 'rgb(75, 192, 192)',
-            borderWidth: 1
-        }]
-    },
-    options: {
-        responsive: true,
-        plugins: {
-            legend: { display: false }
+(function () {
+    // Los colores se leen del CSS para que el gráfico siga el tema.
+    var styles = getComputedStyle(document.documentElement);
+    var accent = styles.getPropertyValue('--accent').trim();
+    var info = styles.getPropertyValue('--info').trim();
+    var border = styles.getPropertyValue('--border').trim();
+    var textMuted = styles.getPropertyValue('--text-muted').trim();
+    var surface = styles.getPropertyValue('--surface').trim();
+    var palette = [
+        accent, info, '#f59e0b', '#a78bfa', '#f472b6',
+        '#2dd4bf', '#facc15', '#60a5fa', '#fb923c', '#4ade80'
+    ];
+
+    Chart.defaults.color = textMuted;
+    Chart.defaults.borderColor = border;
+    Chart.defaults.font.family = styles.getPropertyValue('--font-sans').trim();
+
+    var monthlyCtx = document.getElementById('monthlyChart').getContext('2d');
+    new Chart(monthlyCtx, {
+        type: 'bar',
+        data: {
+            labels: {{ monthly_labels_json|safe }},
+            datasets: [{
+                label: 'Ingresos (C$)',
+                data: {{ monthly_values_json|safe }},
+                backgroundColor: accent + '33',
+                borderColor: accent,
+                borderWidth: 1.5,
+                borderRadius: 4
+            }]
         },
-        scales: {
-            y: {
-                beginAtZero: true,
-                ticks: {
-                    callback: function(value) {
-                        return 'C$ ' + value.toLocaleString('es-NI');
-                    }
-                }
-            }
-        }
-    }
-});
-
-// Ventas por categoría
-const categoryCtx = document.getElementById('categoryChart').getContext('2d');
-new Chart(categoryCtx, {
-    type: 'doughnut',
-    data: {
-        labels: {{ category_labels_json|safe }},
-        datasets: [{
-            data: {{ category_values_json|safe }},
-            backgroundColor: [
-                '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0',
-                '#9966FF', '#FF9F40', '#8AC926', '#1982C4',
-                '#A0522D', '#6A5ACD', '#20B2AA', '#D2691E'
-            ]
-        }]
-    },
-    options: {
-        responsive: true,
-        plugins: {
-            legend: {
-                position: 'right',
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
             },
-            tooltip: {
-                callbacks: {
-                    label: function(context) {
-                        let label = context.label || '';
-                        if (label) {
-                            label += ': ';
+            scales: {
+                x: { grid: { display: false } },
+                y: {
+                    beginAtZero: true,
+                    grid: { color: border },
+                    ticks: {
+                        callback: function(value) {
+                            return 'C$ ' + value.toLocaleString('es-NI');
                         }
-                        label += 'C$ ' + context.parsed.toLocaleString('es-NI');
-                        return label;
                     }
                 }
             }
         }
-    }
-});
-</script>
+    });
 
+    var categoryCtx = document.getElementById('categoryChart').getContext('2d');
+    new Chart(categoryCtx, {
+        type: 'doughnut',
+        data: {
+            labels: {{ category_labels_json|safe }},
+            datasets: [{
+                data: {{ category_values_json|safe }},
+                backgroundColor: palette,
+                borderColor: surface,
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'right',
+                    labels: { boxWidth: 12, padding: 10 }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            var label = context.label || '';
+                            if (label) label += ': ';
+                            label += 'C$ ' + context.parsed.toLocaleString('es-NI');
+                            return label;
+                        }
+                    }
+                }
+            }
+        }
+    });
+})();
+</script>
 {% endblock %}

@@ -1,8 +1,16 @@
 {% if messages %}
     {% for message in messages %}
-        <article x-data="{show : true}" x-show="show">
-            {{ message }}
-            <button class="delete" aria-label="delete" @click="show=false"><i class="material-icons">delete</i></button>
+        <article class="toast toast--{{ message.tags|default:'info' }}" data-dismiss>
+            <i class="material-icons material-icons--sm">
+                {% if message.tags == "success" %}check_circle
+                {% elif message.tags == "error" %}error
+                {% elif message.tags == "warning" %}warning
+                {% else %}info{% endif %}
+            </i>
+            <div class="toast__text">{{ message }}</div>
+            <button type="button" class="toast__close" data-dismiss-close aria-label="Cerrar mensaje">
+                <i class="material-icons material-icons--sm">close</i>
+            </button>
         </article>
     {% endfor %}
 {% endif %}

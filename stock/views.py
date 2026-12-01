@@ -598,15 +598,17 @@ def purchase_invoice_new_view(request):
         "form": form,
         "formset": formset,
         "kind": "purchase",
-        "product_prices_json": json.dumps(
-            {p.id: str(p.price) for p in Product.objects.filter(active=True)}
-        ),
-        "product_costs_json": json.dumps(
-            {p.id: str(p.average_cost) for p in Product.objects.filter(active=True)}
-        ),
-        "product_stocks_json": json.dumps(
-            {p.id: p.stock for p in Product.objects.filter(active=True)}
-        ),
+        # Se pasan los diccionarios; la etiqueta de plantilla `json_script`
+        # los serializa de forma segura para el JS del formset.
+        "product_prices_json": {
+            p.id: str(p.price) for p in Product.objects.filter(active=True)
+        },
+        "product_costs_json": {
+            p.id: str(p.average_cost) for p in Product.objects.filter(active=True)
+        },
+        "product_stocks_json": {
+            p.id: p.stock for p in Product.objects.filter(active=True)
+        },
     }
     return render(request, "invoice_form.html", context)
 
@@ -632,12 +634,15 @@ def sale_invoice_new_view(request):
         "form": form,
         "formset": formset,
         "kind": "sale",
-        "product_prices_json": json.dumps(
-            {p.id: str(p.price) for p in Product.objects.filter(active=True)}
-        ),
-        "product_stocks_json": json.dumps(
-            {p.id: p.stock for p in Product.objects.filter(active=True)}
-        ),
+        # Se pasan los diccionarios; la etiqueta de plantilla `json_script`
+        # los serializa de forma segura para el JS del formset.
+        "product_prices_json": {
+            p.id: str(p.price) for p in Product.objects.filter(active=True)
+        },
+        "product_costs_json": {},
+        "product_stocks_json": {
+            p.id: p.stock for p in Product.objects.filter(active=True)
+        },
     }
     return render(request, "invoice_form.html", context)
 

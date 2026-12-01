@@ -202,7 +202,8 @@ Calcula y devuelve al template `home.html`:
 ### `product_list_view(request)`
 
 Lista de productos con dos tabs (activos / inactivos) controlados por
-AlpineJS y filtro opcional `?tag=<id>`. Serializa cada tab a JSON
+Pestañas (Activos / Inactivos) controladas por el módulo `tabs` de
+`static/js/app.js` y filtro opcional `?tag=<id>`. Serializa cada tab a JSON
 (`active_data_json` / `inactive_data_json`); la última celda de cada
 fila lleva el objeto de acciones `{"detail", "edit", "toggle", "active",
 "next"}` que el parcial Grid.js convierte en iconos (ver + editar +
@@ -301,9 +302,10 @@ En POST, tras validar form y formset, `form.save()` y luego
 formulario vacío (`purchase_invoice_new` / `sale_invoice_new`)
 para permitir el flujo batch de "crear varios seguidos".
 
-Además, pasan al template `invoice_form.html` los JSON con precios,
-costos y stocks de productos activos, que AlpineJS usa para
-subtotales en vivo y hints.
+Además, pasan al template `invoice_form.html` los precios, costos y
+stocks de productos activos (como diccionarios, serializados en el
+template con `json_script`), que el módulo `lines` de
+`static/js/app.js` usa para subtotales en vivo y hints.
 
 ### `void_purchase_invoice` / `void_sale_invoice`
 

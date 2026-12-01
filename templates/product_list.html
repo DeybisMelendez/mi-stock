@@ -1,48 +1,35 @@
 {% extends "layout.html" %}
+{% block title %}{{ title }}{% endblock %}
 {% block content %}
-<main class="container" x-data="productTabs('{{ tab|default:'active' }}')">
-  <h1>{{ title }}</h1>
-  <a href="{% url 'product_new' %}" role="button"><i class="material-icons">add</i> Nuevo</a>
+<div class="container" data-tabs-scope>
+  <header class="page-header">
+    <div>
+      <h1>{{ title }}</h1>
+    </div>
+    <a href="{% url 'product_new' %}" class="btn btn--primary">
+      <i class="material-icons material-icons--sm icon--gap-sm">add</i> Nuevo
+    </a>
+  </header>
 
   {% include "includes/tag_filter.html" with available_tags=available_tags selected_tag=selected_tag clear_url=clear_url preserve_tab=True only %}
 
-  <hr>
-
-  <nav class="tabs-bar tabs-bar--buttons" role="tablist">
-    <button type="button" role="tab"
-            :class="{ 'tab-active': tab === 'active' }"
-            :aria-selected="tab === 'active'"
-            @click="setTab('active')">
-      Activos <small class="muted">({{ active_count }})</small>
+  <nav class="tabs" data-tabs data-tabs-url="true" role="tablist" aria-label="Estado de productos">
+    <button type="button" class="tab{% if tab != 'inactive' %} is-active{% endif %}" data-tab="active"
+            role="tab" aria-selected="true">
+      Activos <span class="text-faint">({{ active_count }})</span>
     </button>
-    <button type="button" role="tab"
-            :class="{ 'tab-active': tab === 'inactive' }"
-            :aria-selected="tab === 'inactive'"
-            @click="setTab('inactive')">
-      Inactivos <small class="muted">({{ inactive_count }})</small>
+    <button type="button" class="tab{% if tab == 'inactive' %} is-active{% endif %}" data-tab="inactive"
+            role="tab" aria-selected="false">
+      Inactivos <span class="text-faint">({{ inactive_count }})</span>
     </button>
   </nav>
 
-  <div x-show="tab === 'active'" x-cloak>
+  <div class="card card--table" data-tab-panel="active">
     {% include "includes/grid_table.html" with container_id="gridjs-active" headers_json=headers_json data_json=active_data_json sort_values_json=active_sort_values_json empty_message="No hay productos activos." only %}
   </div>
 
-  <div x-show="tab === 'inactive'" x-cloak>
+  <div class="card card--table" data-tab-panel="inactive" hidden>
     {% include "includes/grid_table.html" with container_id="gridjs-inactive" headers_json=headers_json data_json=inactive_data_json sort_values_json=inactive_sort_values_json empty_message="No hay productos inactivos." only %}
   </div>
-
-  <script>
-    function productTabs(initial) {
-      return {
-        tab: initial === 'inactive' ? 'inactive' : 'active',
-        setTab(t) {
-          this.tab = t;
-          const url = new URL(window.location.href);
-          url.searchParams.set('tab', t);
-          window.history.replaceState({}, '', url);
-        }
-      };
-    }
-  </script>
-</main>
+</div>
 {% endblock %}

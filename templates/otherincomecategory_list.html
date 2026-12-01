@@ -1,9 +1,18 @@
 {% extends "layout.html" %}
+{% block title %}{{ title }}{% endblock %}
 {% block content %}
-<main class="container">
-  <h1>{{ title }}</h1>
-  <a href="{% url 'otherincomecategory_new' %}" role="button"><i class="material-icons">add</i> Nueva</a>
-  <hr>
-  {% include "includes/grid_table.html" with container_id="gridjs-table" headers_json=headers_json data_json=data_json sort_values_json=sort_values_json|default:"[]" only %}
-</main>
+<div class="container">
+  <header class="page-header">
+    <div>
+      <h1>{{ title }}</h1>
+    </div>
+    <a href="{% url 'otherincomecategory_new' %}" class="btn btn--primary">
+      <i class="material-icons material-icons--sm icon--gap-sm">add</i> Nuevo
+    </a>
+  </header>
+
+  <div class="card card--table">
+    {% include "includes/grid_table.html" with container_id="gridjs-table" headers_json=headers_json data_json=data_json sort_values_json=sort_values_json|default:"[]" only %}
+  </div>
+</div>
 {% endblock %}

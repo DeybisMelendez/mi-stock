@@ -1,410 +1,358 @@
 # Guía de estilos de Mi Stock
 
 Esta guía explica cómo está organizada la hoja de estilos de la aplicación y cómo
-añadir o modificar reglas sin romper la compatibilidad con Pico CSS ni con los
-temas claro/oscuro.
+añadir o modificar reglas sin romper el tema oscuro.
+
+> **Cambio importante (2026-12)**: la app **ya no usa Pico CSS**. Todo el
+> estilo vive en `static/css/styles.css`, escrito desde cero. El tema es
+> **únicamente oscuro** (no hay toggle claro/oscuro).
 
 ## 1. Archivos del sistema de estilos
 
 | Archivo | Propósito |
 |---|---|
-| `static/css/styles.css` | Hoja de estilos de la app. Complementa Pico CSS. |
+| `static/css/styles.css` | Hoja de estilos de la app (única fuente de estilo). |
 | `static/css/styles.css` se enlaza en `templates/layout.html` mediante `{% load static %}` y `{% static 'css/styles.css' %}`. |
 | `mistock/settings.py` | Define `STATICFILES_DIRS = [BASE_DIR / "static"]` para que Django sirva el archivo en `runserver`. |
 
 No debe haber `<style>` dentro de las plantillas y no debe haber atributos
 `style=""` en el HTML. Todo el estilo vive en `styles.css`.
 
-## 2. Compatibilidad con Pico CSS
+## 2. Tema oscuro: tokens
 
-Pico CSS tiene sus propias variables (`--pico-color-*`, `--primary`, `--secondary`,
-`--success`, `--error`, `--muted-color`, `--muted-border-color`, etc.) y las
-redefine cuando el usuario cambia entre tema claro y oscuro.
-
-`styles.css` **no redefine** esas variables. Solo las consume. Por eso, cuando
-se cambia el tema en Pico, todos los colores de la app cambian automáticamente.
-
-Las únicas variables de color que la app añade son los **tokens propios** en
-`:root` al inicio del archivo, y todas derivan de variables de Pico. Ejemplo:
+Los colores se definen **una sola vez** en `:root` (sección "Tokens" de
+`styles.css`) y todo el resto del CSS los consume. Si un color o un valor
+aparece dos veces, debe promoverse a token.
 
 ```css
 :root {
-    --ms-border: 1px solid var(--muted-border-color);
+    /* Superficies */
+    --bg: #0b0d10;          /* fondo de la app */
+    --surface: #12151a;     /* tarjetas, tablas */
+    --surface-2: #1a1e25;   /* hover, inputs */
+    --surface-3: #232830;   /* elevado, hover de botones */
+
+    /* Texto */
+    --text: #e8eaed;
+    --text-muted: #9aa3af;
+    --text-faint: #6b7280;
+
+    /* Bordes */
+    --border: #232830;
+    --border-strong: #313845;
+
+    /* Acento y estados */
+    --accent: #22c55e;      /* verde: acciones principales */
+    --accent-hover: #16a34a;
+    --accent-soft: rgba(34, 197, 94, 0.12);
+    --info: #38bdf8;  --info-soft: rgba(56, 189, 248, 0.12);
+    --warn: #f59e0b;  --warn-soft: rgba(245, 158, 11, 0.12);
+    --danger: #ef4444; --danger-soft: rgba(239, 68, 68, 0.12);
+    --success: #22c55e; --success-soft: rgba(34, 197, 94, 0.12);
+
+    /* Espaciado */
+    --sp-1: 0.25rem; --sp-2: 0.5rem; --sp-3: 0.75rem;
+    --sp-4: 1rem; --sp-5: 1.5rem; --sp-6: 2rem; --sp-7: 3rem;
+
+    /* Radios */
+    --radius: 10px; --radius-sm: 7px; --radius-lg: 14px; --radius-pill: 999px;
+
+    /* Sombras */
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.45);
+    --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.55);
+
+    /* Tipografía */
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, ...;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, ...;
+
+    /* Movimiento */
+    --transition: 0.18s ease;
 }
 ```
 
-Si en el futuro quieres soportar temas con identidad de marca que difieran del
-default de Pico, basta con cambiar los valores de `--pico-*` (o sobreescribirlos
-en un bloque propio); los componentes de la app los heredarán.
+Para cambiar el color de marca de la app, basta con modificar `--accent` y sus
+derivados (`--accent-hover`, `--accent-soft`). **No** hay que redefinir
+variables de Pico: ya no se usa Pico.
 
 ## 3. Convenciones de nombres
 
-La nomenclatura usada es **BEM-light**:
+Nomenclatura **BEM-light**:
 
-- **Bloque**: `kpi-card`, `alert-list`, `tabs-bar`, `table-stripped`.
-- **Elemento**: `kpi-card__title`, `kpi-card__value`, `tabs-bar__head`.
-- **Modificador**: `kpi-card--primary`, `kpi-card--success`, `kpi-card--danger`,
-  `kpi-card--secondary`, `icon--gap-sm`, `icon--gap-md`, `grid--cards`,
-  `grid--charts`, `grid--panels`.
+- **Bloque**: `kpi-card`, `card`, `btn`, `field`, `drawer`, `topbar`, `table`.
+- **Elemento**: `kpi-card__title`, `kpi-card__value`, `card__head`, `card__title`.
+- **Modificador**: `kpi-card--success`, `btn--primary`, `btn--ghost`,
+  `btn--danger`, `alert--warn`, `badge--ok`, `toast--error`.
 
 Reglas:
 
-- Toda regla nueva usa **clases**, nunca IDs (excepto los contenedores
-  de Grid.js, cuya id la fija el parámetro `container_id` del parcial
-  `includes/grid_table.html`, que es
-  parte contractual de Grid.js) ni selectores por tag.
+- Toda regla nueva usa **clases**, nunca IDs (excepto los contenedores de
+  Grid.js, cuya id la fija el parámetro `container_id` del parcial
+  `includes/grid_table.html`) ni selectores por tag.
 - Los modificadores nunca se usan solos: siempre junto al bloque base.
   Ejemplo: `<article class="kpi-card kpi-card--success">`.
 
 ## 4. Estructura del archivo `styles.css`
 
-El archivo está organizado en secciones marcadas con comentarios-encabezado.
-Al añadir reglas, ubícalas en la sección correspondiente para que el archivo
-se mantenga ordenado:
+El archivo está organizado en secciones numeradas. Al añadir reglas, ubícalas
+en la sección correspondiente:
 
-1. **Tokens** (`/* === Tokens propios === */`): variables `--ms-*`.
-2. **Utilidades** (`/* === Utilidades === */`): clases de propósito único.
-3. **Iconos** (`/* === Iconos === */`): reset para Material Icons.
-4. **Layouts** (`/* === Layouts === */`): variantes de grid y separadores.
-5. **Componentes** (`/* === Componentes === */`): bloques reusables.
-6. **Grid.js** (`/* === Grid.js === */`): estilos para la integración con Pico.
-7. **Adaptación móvil** (`/* === Adaptación móvil === */`): navbar único
-   (hamburguesa + off-canvas) y reglas responsivas con breakpoint
-   en 768 px (tablas, formset como cards, tap targets 44 px).
+1. **Tokens** (`:root`).
+2. **Reset y base** (`box-sizing`, tipografía, scrollbar, `::selection`).
+3. **Tipografía** (utilidades de texto).
+4. **Layout** (`.app-shell`, `.container`, grids fluidos).
+5. **Iconos** (reset de Material Icons).
+6. **Componentes** (bloques reusables).
+7. **Formularios** (inputs, labels, errores).
+8. **Grid.js** (estilos del DOM que Grid.js inyecta).
+9. **Adaptación móvil** (reglas `max-width: 767px` y `480px`).
+10. **Preferencias de movimiento** (`prefers-reduced-motion`).
 
 ## 5. Catálogo de clases
 
-### 5.1 Utilidades
-
-| Clase | Uso | Ejemplo |
-|---|---|---|
-| `.muted` | Texto secundario | `<small class="muted">Detalle</small>` |
-| `.text-success` | Texto verde (positivos) | `<span class="text-success">↗ 12%</span>` |
-| `.text-error` | Texto rojo (negativos) | `<span class="text-error">↘ 5%</span>` |
-| `.text-warning` | Texto ámbar (avisos) | `<span class="text-warning">Atención</span>` |
-| `.text-end` | Alinear a la derecha | `<th class="text-end">Total</th>` |
-| `.text-start` | Alinear a la izquierda | `<td class="text-start">Nombre</td>` |
-| `.text-small` | Tamaño 0.9rem | `<a class="text-small">Ver todos</a>` |
-| `.hidden` | Ocultar completamente | `<div class="hidden">plantilla</div>` |
-| `.stack-sm` | `margin-bottom: 1rem` | `<div class="stack-sm">…</div>` |
-| `.stack-md` | `margin-bottom: 2rem` | `<header class="stack-md">…</header>` |
-| `.stack-lg` | `margin-bottom: 3rem` | `<header class="stack-lg">…</header>` |
-| `.flex-between` | Flex space-between + center | `<div class="flex-between">…</div>` |
-| `.d-flex` | `display: flex` | `<div class="d-flex">…</div>` |
-| `.flex-wrap` | `flex-wrap: wrap` | `<div class="d-flex flex-wrap">…</div>` |
-| `.gap-1` / `.gap-2` / `.gap-3` / `.gap-4` | `gap` de 0.25 / 0.5 / 0.75 / 1 rem | `<div class="d-flex gap-2">…</div>` |
-| `.m-0` | `margin: 0` | `<h1 class="m-0">…</h1>` |
-| `.mt-1` / `.mt-2` / `.mt-3` / `.mt-4` | `margin-top` de 0.25 / 0.5 / 0.75 / 1 rem | `<div class="mt-2">…</div>` |
-| `.icon--lg` | Icono Material grande con opacidad (3rem, opacity .3) | `<i class="material-icons icon--lg">image_not_supported</i>` |
-
-### 5.2 Iconos
-
-Material Icons se carga desde el CDN al inicio de `layout.html`. Para usarlo
-correctamente:
-
-```html
-<a href="...">
-    <span class="icon icon--gap-md">inventory_2</span>Productos
-</a>
-```
-
-- `.icon` aplica tamaño y alineación base.
-- `.icon--gap-sm` agrega 4px a la derecha (usar en `<summary>` del dropdown).
-- `.icon--gap-md` agrega 6px a la derecha (usar en items del menú y en botones
-  con icono).
-
-Para enlaces formados únicamente por un icono (caso típico de las acciones de
-Grid.js), no se necesita una clase extra: el contenedor de Grid.js ya aporta
-los estilos. Si añades un enlace directo con icono+etiqueta, considera
-`.icon-link` para quitar el subrayado bajo el icono.
-
-Cuando el icono va dentro de un `<button>` (p. ej. el botón toggle de
-activar/desactivar producto en la lista), usa `.icon-btn` para evitar
-que Pico le dé aspecto de botón grande:
-
-```html
-<button type="submit" class="icon-btn" title="Activar">
-    <i class="material-icons">toggle_off</i>
-</button>
-```
-
-`.icon-btn` resetea `background`, `border`, `padding`, `margin`,
-`line-height`, `height` y `width`, dejando el botón con el tamaño justo
-del icono y hereda `color` de Pico.
-
-### 5.3 Layouts
+### 5.1 Layout
 
 | Clase | Uso |
 |---|---|
-| `.section-stack` | Separador grande entre secciones del dashboard (`margin-bottom: 3rem`). |
-| `.grid--cards` | Grid responsivo para tarjetas KPI (min 250px). |
-| `.grid--charts` | Grid para gráficos (min 300px, gap 2rem). |
-| `.grid--panels` | Grid para paneles laterales (min 280px, gap 2rem). |
+| `.app-shell` | Contenedor raíz (flex column, min-height 100vh). |
+| `.app-main` | Zona principal de contenido. |
+| `.container` | Contenedor con ancho máximo (1240px) y padding lateral. |
+| `.container--narrow` | 480px (login). |
+| `.container--mid` | 760px (formularios, detalles). |
+| `.grid` | Grid de una columna por defecto. |
+| `.grid--cards` | `repeat(auto-fit, minmax(220px, 1fr))` — KPIs. |
+| `.grid--charts` | `repeat(auto-fit, minmax(300px, 1fr))` — gráficos. |
+| `.grid--panels` | `repeat(auto-fit, minmax(280px, 1fr))` — paneles. |
+| `.grid--2` | 2 columnas desde 700px. |
+| `.section-stack` | Separador grande entre secciones (`margin-bottom: 2rem`). |
+| `.page-header` | Cabecera de página: título + acción, con `space-between`. |
+| `.page-header__sub` | Subtítulo bajo el título. |
+| `.page-title` / `.section-title` | Títulos de página / de sección. |
+| `.d-flex`, `.flex-wrap`, `.flex-between`, `.flex-1` | Utilidades flex. |
+| `.gap-1` … `.gap-4` | `gap` de 0.25 / 0.5 / 0.75 / 1 rem. |
+| `.m-0`, `.mt-1` … `.mt-4`, `.mb-0`, `.mb-3` | Márgenes. |
+| `.stack-sm`, `.stack-md`, `.stack-lg` | `margin-bottom` de 1 / 2 / 3 rem. |
+| `.hidden` | `display: none !important`. |
+| `.d-inline` | `display: inline`. |
 
-Todas se aplican **junto** a `.grid` (que viene de Pico):
+### 5.2 Tipografía
+
+| Clase | Uso |
+|---|---|
+| `.text-muted` / `.text-faint` | Texto secundario / terciario. |
+| `.text-success` / `.text-error` / `.text-warning` / `.text-info` | Colores de estado. |
+| `.text-end` / `.text-start` / `.text-center` | Alineación. |
+| `.text-small` | Tamaño 0.875rem. |
+| `.text-nowrap` | Sin salto de línea. |
+| `.text-num` | Cifras tabulares (columnas numéricas). |
+| `.text-mono` | Fuente monoespaciada. |
+
+### 5.3 Iconos
+
+Material Icons se carga desde el CDN en `layout.html`. Para usarlo:
 
 ```html
-<div class="grid grid--cards">…</div>
+<i class="material-icons">inventory_2</i>
+<i class="material-icons material-icons--sm icon--gap-md">add</i>
 ```
 
-### 5.4 Componentes
+- `.material-icons` — glifo base (tamaño 1.25rem).
+- `.material-icons--sm` — 1rem.
+- `.material-icons--lg` — 2rem.
+- `.icon` — alias de `.material-icons` (se conserva por compatibilidad).
+- `.icon--gap-sm` / `.icon--gap-md` — margen derecho de 4px / 8px.
+- `.icon--lg` — 2.75rem con opacidad 0.25 (placeholders).
+- `.icon-link` — quita el subrayado.
+- `.icon-btn` — botón que solo contiene un icono (reset de estilos nativos).
 
-#### Tarjeta KPI
+### 5.4 Botones
 
 ```html
-<article class="kpi-card kpi-card--primary">
-    <header>
-        <h3 class="kpi-card__title">Ventas del Mes</h3>
-    </header>
-    <p class="kpi-card__value">C$ 12,500.00</p>
-    <footer class="kpi-card__footer">
-        <span class="text-success">↗ 12.5%</span> vs mes anterior
-    </footer>
+<a href="..." class="btn btn--primary"><i class="material-icons material-icons--sm icon--gap-sm">add</i> Nuevo</a>
+<button type="submit" class="btn btn--primary">Guardar</button>
+<a href="..." class="btn btn--ghost">Cancelar</a>
+<button class="btn btn--danger">Anular</button>
+<button class="btn btn--icon" aria-label="Cerrar"><i class="material-icons">close</i></button>
+```
+
+| Modificador | Aspecto |
+|---|---|
+| `.btn--primary` | Verde de acento, texto oscuro. |
+| `.btn--ghost` | Transparente, borde sutil. |
+| `.btn--danger` | Contorno rojo (acciones destructivas). |
+| `.btn--icon` | Cuadrado de 36×36, solo icono. |
+| `.btn--block` | Ancho completo. |
+| `.btn--sm` | Versión compacta. |
+
+### 5.5 Navegación
+
+| Clase | Uso |
+|---|---|
+| `.topbar` | Barra superior fija (`sticky`, fondo translúcido con `blur`). |
+| `.topbar__inner` | Contenido de la barra (altura 56px). |
+| `.topbar__brand` / `.topbar__mark` | Logo y marca. |
+| `.topbar__actions` | Acciones a la derecha. |
+| `.topbar__avatar` | Avatar circular con la inicial del usuario. |
+| `.drawer` | Panel lateral off-canvas (`translateX(-100%)` → `.is-open`). |
+| `.drawer__head` / `.drawer__title` / `.drawer__list` / `.drawer__section` / `.drawer__divider` | Piezas del menú. |
+| `.backdrop` | Overlay del drawer (`.is-open`). |
+
+### 5.6 Tarjetas
+
+| Clase | Uso |
+|---|---|
+| `.card` | Superficie con borde y sombra. |
+| `.card--flush` | Sin padding. |
+| `.card--table` | Contenedor de tabla (padding reducido). |
+| `.card--form` / `.card--form-wide` | Contenedor de formulario. |
+| `.card__head` / `.card__title` / `.card__body` | Piezas de la tarjeta. |
+
+### 5.7 KPIs
+
+```html
+<article class="kpi-card kpi-card--success">
+  <h2 class="kpi-card__title">Ganancia Neta del Mes</h2>
+  <p class="kpi-card__value">C$ 12,500.00</p>
+  <footer class="kpi-card__footer"><span>Margen neto: 12.5%</span></footer>
 </article>
 ```
 
-Modificadores disponibles: `kpi-card--primary`, `kpi-card--secondary`,
-`kpi-card--success`, `kpi-card--danger`. Cada uno cambia el color del borde
-izquierdo.
+Modificadores: `kpi-card--primary` (por defecto), `--secondary` (azul),
+`--success` (verde), `--danger` (rojo). El color se aplica como barra lateral
+izquierda mediante `::before`.
 
-#### Tablas responsivas
+### 5.8 Tablas
+
+| Clase | Uso |
+|---|---|
+| `.table` | Tabla estándar. |
+| `.table--striped` | Filas alternas con fondo tenue. |
+| `.table-wrap` | Wrapper con scroll horizontal (obligatorio para tablas anchas). |
+| `.lines-table` | Tabla del formset de facturas (se convierte en cards en móvil). |
+| `.lines-total` | Celdas de total (cifras tabulares). |
+| `.lines-hint` | Texto auxiliar bajo un input (sugerencia de precio). |
+
+### 5.9 Tabs y segmentos
 
 ```html
-<div class="table-wrap">
-    <table>
-        <!-- tabla estándar de Pico -->
-    </table>
+<nav class="tabs" data-tabs role="tablist">
+  <button type="button" class="tab is-active" data-tab="mes" role="tab">Mes</button>
+</nav>
+```
+
+| Clase | Uso |
+|---|---|
+| `.tabs` | Contenedor de pestañas con borde inferior. |
+| `.tab` | Pestaña; `.is-active` marca la activa (borde de acento). |
+| `.segmented` | Grupo de enlaces tipo pills (navegación de períodos). |
+
+### 5.10 Badges, alertas y toasts
+
+| Clase | Uso |
+|---|---|
+| `.badge` + `--ok` / `--muted` / `--warn` / `--danger` / `--info` / `--accent` | Etiquetas de estado. |
+| `.alert` + `--danger` / `--warn` / `--success` / `--info` | Bloques de mensaje en la página. |
+| `.alert__icon` | Icono del alert (hereda el color). |
+| `.toast` + `--success` / `--error` / `--warning` | Mensajes de Django (barra superior). |
+| `.toast__text` / `.toast__close` | Piezas del toast. |
+
+### 5.11 Formularios
+
+```html
+<div class="field">
+  <label for="id_name">Nombre</label>
+  <input type="text" name="name" id="id_name">
+  <small class="field__help">Texto de ayuda</small>
+  <ul class="field__errors"><li class="field__error">Required</li></ul>
 </div>
 ```
 
-Si necesitas una tabla **sin bordes** de Pico (caso típico de tablas pequeñas
-como "productos más vendidos" del dashboard), usa `.table-stripped`:
+| Clase | Uso |
+|---|---|
+| `.field` | Campo de formulario (label + control). |
+| `.check-field` | Campo de checkbox: input y label en línea. |
+| `.field__help` / `.field__error` / `.field__errors` | Ayuda y errores. |
+| `.form-grid` / `.form-grid--2` | Rejilla de campos (2 columnas desde 620px). |
+| `.form-actions` | Fila de botones al pie del form (con borde superior). |
+| `.form-errors` | Bloque de errores generales del formulario. |
+
+Los inputs, selects y textareas se estilizan por tipo (no por clase) para que
+todos los formularios hereden el estilo sin configuración extra. El `select`
+usa una flecha SVG en línea (data URI) y `select[multiple]` usa
+`color-scheme: dark`.
+
+### 5.12 Listas de datos
+
+| Clase | Uso |
+|---|---|
+| `.info-list` | Lista `<dl>` con etiquetas y valores. |
+| `.info-list__subhead` | Subtítulo dentro de la lista. |
+| `.info-grid-2` | Dos listas lado a lado desde 600px. |
+
+### 5.13 Formset de facturas (cards en móvil)
 
 ```html
-<table class="table-stripped">
-    <thead>
-        <tr>
-            <th class="text-start">Producto</th>
-            <th class="text-end">Cantidad</th>
-        </tr>
-    </thead>
-    <tbody>
-        <tr>
-            <td>Coca-Cola</td>
-            <td class="text-end">50</td>
-        </tr>
-    </tbody>
+<table class="lines-table">
+  <tr class="item-row">
+    <td data-label="Producto">{{ f.product }}</td>
+    <td data-label="Cantidad">{{ f.quantity }}</td>
+  </tr>
 </table>
 ```
 
-`.table-stripped` aplica bordes finos, padding uniforme y ancho 100%.
-Las celdas numéricas deben llevar `.text-end` para alinearse a la derecha.
+En `max-width: 767px` la tabla se reescribe: `thead` oculto, cada `tr` es una
+tarjeta y cada `td` usa `::before { content: attr(data-label) }` como etiqueta.
 
-#### Tabs (AlpineJS)
+Reglas clave del bloque móvil (ver la sección 9 de `styles.css`):
 
-```html
-<div role="tablist" class="tabs-bar">
-    <button role="tab" :class="tab === 'mes' ? 'contrast' : 'outline'"
-            @click="tab = 'mes'">Mes</button>
-    <!-- … -->
-</div>
-
-<div class="flex-between tabs-bar__head">
-    <small class="muted">Agosto 2026</small>
-    <a href="..." class="text-small">Ver todos</a>
-</div>
-```
-
-#### Listas de alertas
-
-```html
-<ul class="alert-list">
-    <li><a href="...">Coca-Cola</a></li>
-    <li><a href="...">Pepsi</a></li>
-</ul>
-```
-
-#### Miniaturas de productos
-
-```html
-<!-- Tabla de fotos en product_detail.html -->
-<img class="thumb-md" src="..." alt="Foto">
-
-<!-- Lista de fotos en product_form.html -->
-<img class="thumb-sm" src="..." alt="">
-
-<!-- Botón que contiene una miniatura (galería de producto) -->
-<button type="button" class="thumb-btn">
-  <img class="thumb-md" src="..." alt="Miniatura">
-</button>
-```
-
-`.thumb-btn` resetea el estilo nativo del `<button>` (fondo, borde,
-padding) para que la miniatura sea el contenido visible. Se usa en
-`product_detail.html` en la galería de fotos.
-
-#### Descripción de producto (markdown)
-
-```html
-<div class="product-description">
-    {{ product.description|markdown_safe }}
-</div>
-```
-
-`.product-description` estiliza el HTML que genera el filtro
-`markdown_safe` (párrafos, listas, `<code>`, `<pre>`, `<blockquote>`,
-tablas, encabezados, enlaces, imágenes). Usa variables de Pico para
-heredar colores en temas claro/oscuro. Si añades otra zona donde se
-renderiza markdown, reutiliza esta misma clase.
-
-#### Barra de filtro por etiqueta
-
-```html
-<div class="tag-filter-bar">
-    <form method="get" action="" class="tag-filter-form">
-        <label for="tag-filter" class="muted">Filtrar por etiqueta:</label>
-        <select name="tag" id="tag-filter">…</select>
-        <a href="?">Limpiar filtro</a>
-    </form>
-</div>
-```
-
-`.tag-filter-bar` es una caja con fondo y borde redondeado que
-aparece en las listas de productos y ventas. `.tag-filter-form` es
-`flex` con `gap` y `flex-wrap`, de modo que en móvil el selector y el
-enlace se acomodan en líneas separadas. Ver
-[`frontend.md`](frontend.md#barra-de-filtro-por-etiqueta).
-
-### 5.6 Adaptación móvil
-
-Todas las reglas responsivas viven en la sección `/* === Adaptación
-móvil === */` de `styles.css`. El breakpoint principal es **768 px**
-(alineado con Pico CSS v2).
-
-#### Breakpoints definidos
-
-| Breakpoint | Uso |
+| Regla | Motivo |
 |---|---|
-| `max-width: 767px` | Móvil/tablet vertical: hamburguesa, off-canvas, scroll horizontal en tablas, formset como cards, tap targets 44 px. |
-| `min-width: 768px` | Escritorio: anula las reglas móviles y deja el dropdown Pico normal, las tablas como tablas. |
-| `max-width: 480px` | Móvil pequeño: reduce paddings de `.container`, tamaños de `h1`/`h2` y de `.kpi-card__value`. |
+| `td { display: flex; flex-wrap: wrap; }` | Permite que un segundo control (el hint de precio) baje a la línea siguiente en vez de desbordar. |
+| `td > select, td > input { flex: 1 1 0; width: auto; min-width: 0; max-width: 62%; }` | `width: auto` + `flex-basis: 0` son necesarios: la regla global de inputs (`width: 100%`) vencía al `max-width` y el control se comía toda la fila. |
+| `td > .lines-hint { flex: 1 1 100%; text-align: right; }` | El hint de precio sugerido (solo en ventas) va **debajo** del input, no al lado. |
+| `td > .lines-total { flex: 0 0 auto; }` | El subtotal se mantiene a la derecha, con su ancho natural. |
+| `td > input[type="checkbox"] { flex: 0 0 auto; max-width: none; }` | El checkbox de "Eliminar" no debe estirarse a todo el ancho. |
 
-#### Botón hamburguesa
+> **Por qué el formset de ventas necesitaba un ajuste extra**: la celda de
+> "Precio" (solo en ventas) contiene **dos** elementos — el input y el
+> `<small class="lines-hint">` con la sugerencia. Sin `flex-wrap: wrap` y
+> sin `flex-basis: 0` en los controles, el hint se salía de la tarjeta y
+> desalineaba la fila. La celda de "Costo" (compras) solo tiene un input, por
+> eso nunca se notó.
 
-`.nav-toggle` y `.nav-toggle__icon` — botón visible en todas las
-pantallas dentro del navbar (a la izquierda). Solo contiene el icono
-Material `menu`; al pulsarlo abre el panel `.nav-panel` (véase
-`templates/layout.html`). Los resets (`background: none`,
-`border: 0`, `padding` pequeño, `margin: 0`, `height/width: auto`)
-garantizan que en escritorio se vea como un enlace Pico limpio, no
-como un botón grande.
+### 5.14 Otros
 
-#### Panel off-canvas (`.nav-panel`)
-
-`<aside id="nav-panel" class="nav-panel">` — panel lateral fijo,
-oculto por defecto (`display: none`). Se controla con el atributo
-HTML `hidden` (lo abre/cierra el JS mínimo de `layout.html`).
-
-- `position: fixed`, ancho fijo `320px` (máx `90vw`), altura `100dvh`.
-- En móvil cubre `80vw`; en escritorio se ve igual (siempre
-  superpuesto, con backdrop) porque el navbar es único.
-- Cabecera sticky (`.nav-panel__head`) con título "Menú" y botón
-  cerrar (`.nav-panel__close`).
-- Lista (`.nav-panel__list`) en columna vertical con secciones
-  (`.nav-panel__section`) y separadores (`.nav-panel__divider`).
-- Cada `<a>` tiene `min-height: 44px` y borde izquierdo de 3 px que
-  se ilumina con `:hover`/`:focus` usando `--primary`.
-
-#### Backdrop (`.nav-backdrop`)
-
-`<div class="nav-backdrop">` — fondo oscuro semitransparente
-(`rgba(0,0,0,0.4)`) que cubre la pantalla detrás del panel.
-`z-index: 99` (panel en `100`). También se controla con `hidden`.
-
-#### Tablas con scroll horizontal optimizado
-
-`.table-wrap` ya existía para dar `overflow-x: auto`. En móvil se
-refuerza con:
-
-- `scrollbar-width: thin` para barras finas.
-- Sombra lateral mediante `::after` que indica "hay más contenido →"
-  cuando la tabla se desborda.
-- `min-width: 480px` en la tabla interna para forzar el scroll en lugar
-  de comprimir las celdas.
-
-```html
-<div class="table-wrap">
-    <table class="table-stripped">
-        <!-- ... -->
-    </table>
-</div>
-```
-
-#### Formset de facturas como cards (móvil)
-
-`#items-table` se reescribe completamente en móvil (`max-width: 767px`):
-
-- `thead` oculto.
-- Cada `tr` se vuelve una tarjeta con borde y padding.
-- Cada `td` usa `display: flex` con `data-label` como etiqueta
-  (`<td data-label="Producto">…</td>`) y el contenido a la derecha.
-- El `tfoot` (total) se transforma en una caja fija al final con borde
-  reforzado.
-
-En escritorio, todo vuelve a la tabla 5 columnas normal. La
-transparencia la da AlpineJS, que ya calcula `grandTotal()`.
-
-#### Tap targets accesibles
-
-En `max-width: 767px`, todos los `button`, `a[role="button"]`,
-`input[type="submit"]` e `input[type="button"]` reciben
-`min-height: 44px` y `min-width: 44px` (WCAG 2.5.5).
-
-### 5.5 Grid.js
-
-Grid.js inserta su propio DOM en el contenedor que le pasa el parcial
-`includes/grid_table.html` (parámetro `container_id`). Las reglas en
-`styles.css` aseguran que:
-
-- el wrapper haga scroll horizontal en celulares,
-- el header no muestre el icono de orden interno de Grid.js (se reemplaza por
-  el icono de Material Icons definido en el parcial),
-- las celdas no tengan un `min-width` artificial,
-- el contenedor ocupe todo el ancho.
-
-No deberías necesitar añadir reglas nuevas para Grid.js. Si lo haces, agrégalas
-en la sección `/* === Grid.js === */` al final del archivo.
+| Clase | Uso |
+|---|---|
+| `.empty-state` | Estado vacío (icono + mensaje). |
+| `.filter-bar` + `.filter-bar__label` | Barra de filtro por etiqueta. |
+| `.segmented` | Navegación de períodos. |
+| `.result-row` + `--total` + `.result-row__label` / `__value` / `__pct` | Estado de resultados. |
+| `.chart-box` | Contenedor de alto fijo para los canvas de Chart.js. |
+| `.thumb-sm` / `.thumb-md` / `.thumb-grid` / `.thumb-btn` | Miniaturas de producto. |
+| `.thumb-btn.is-active` | Miniatura seleccionada en la galería. |
+| `.badge--*` | Ver 5.10. |
+| `.product-detail-layout` / `__media` / `__hero` / `__info` | Detalle de producto. |
+| `.product-description` | Estilo del HTML generado por `markdown_safe`. |
+| `.estado-activa` / `.estado-anulada` | Estado de una factura. |
+| `.summary-toggle` | `<summary>` estilizado (con flecha rotatoria). |
+| `.login-title` | Título del login. |
+| `.photo-list` / `.photo-row` / `.photo-row__thumb` | Formset de fotos de producto. |
 
 ## 6. Cómo añadir un componente nuevo
 
-Sigue este checklist:
-
-1. **Define el bloque** en `styles.css` dentro de la sección `Componentes`,
-   usando nomenclatura BEM-light. Ejemplo:
+1. **Define el bloque** en `styles.css` dentro de la sección "Componentes",
+   usando nomenclatura BEM-light.
 
    ```css
    .mi-card {
-       padding: var(--ms-space-4);
-       border-radius: var(--ms-radius);
-   }
-
-   .mi-card--warning {
-       border-left: 4px solid var(--pico-color-amber-500, #f59e0b);
+       padding: var(--sp-4);
+       border-radius: var(--radius);
+       background: var(--surface);
    }
    ```
 
-2. **Si el valor se repite**, promuévelo a token en la sección `Tokens`
-   al inicio del archivo:
-
-   ```css
-   :root {
-       --ms-warning-color: var(--pico-color-amber-500, #f59e0b);
-   }
-
-   .mi-card--warning {
-       border-left: 4px solid var(--ms-warning-color);
-   }
-   ```
+2. **Si el valor se repite**, promuévelo a token en la sección "Tokens".
 
 3. **Documenta la clase** en la sección 5 de este archivo (catálogo): propósito,
    ejemplo de HTML, modificadores disponibles.
@@ -415,23 +363,16 @@ Sigue este checklist:
 
 - ❌ `style="color: red"` en cualquier plantilla.
 - ❌ `<style>…</style>` dentro de una plantilla.
-- ❌ `!important` salvo `.hidden` (donde se necesita asegurar que el elemento
-  quede oculto aunque otras reglas intenten mostrarlo).
-- ❌ Redefinir `--pico-*` u otras variables de Pico. Si necesitas un color
-  nuevo, créalo como token propio `--ms-*` o usa uno de los que ya están
-  disponibles.
-- ❌ Selectores por tag (`p { … }`, `table { … }`) en `styles.css`. Todas las
-  reglas deben ser por clase.
-- ❌ Cargar CSS desde CDN adicional sin comentar por qué (rompe la idea de una
-  sola fuente de estilo).
+- ❌ `!important` salvo `.hidden` y las reglas de Chart.js que necesitan
+  pisar estilos inline (`width`/`height` del canvas).
+- ❌ Selectores por tag para componentes (`p { … }`, `table { … }`).
+  La excepción son los estilos base de inputs/selects/textarea, que se
+  aplican por tipo para que hereden el tema sin configuración.
+- ❌ Colores literales fuera de `:root` (usa tokens).
+- ❌ Reintroducir Pico CSS u otra hoja de estilos de terceros.
 
-## 8. Cambios en `settings.py`
+## 8. Cambio en `settings.py`
 
-La única línea añadida a `mistock/settings.py` es:
-
-```python
-STATICFILES_DIRS = [BASE_DIR / "static"]
-```
-
-Sin ella, `{% static 'css/styles.css' %}` devolvería un 404. No se ha tocado
-`STATIC_ROOT` (`staticfiles/`), que sigue listo para `collectstatic` en producción.
+`STATICFILES_DIRS = [BASE_DIR / "static"]` es necesario para que
+`{% static 'css/styles.css' %}` funcione en `runserver`. `STATIC_ROOT`
+(`staticfiles/`) sigue listo para `collectstatic` en producción.
